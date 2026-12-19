@@ -77,5 +77,21 @@ static class Program
 
         var unquoted = new QueryParser().Parse("John Smith rest", new ProbeResolver());
         Check(unquoted.People.Count == 1, "unquoted name resolves as a person");
+
+        var combined = new QueryParser().Parse("\u53d1\u4ef6\u4eba\uff1aalice \u6709\u9644\u4ef6", null);
+        Check(combined.Parties.Count == 1 && combined.RequireAttachments, "Chinese sender and attachment operators combine");
+
+        var multipleParties = new QueryParser().Parse("\u6284\u9001\uff1acarol \u5bc6\u9001\uff1adan", null);
+        Check(multipleParties.Parties.Count == 2, "multiple Chinese party operators parse independently");
+
+        var quotedChinese = new QueryParser().Parse("\u201c\u53d1\u4ef6\u4eba\uff1aalice\u201d", null);
+        Check(quotedChinese.Parties.Count == 0 && !quotedChinese.RequireAttachments, "quoted Chinese operators stay text");
+
+        var prose = new QueryParser().Parse("\u8bf7\u67e5\u6536\u6709\u9644\u4ef6", null);
+        Check(prose.Parties.Count == 0 && !prose.RequireAttachments, "prose does not trigger operators");
+
+        var filename = new QueryParser().Parse("\u6587\u4ef6\u540d\uff1ainvoice.pdf", null);
+        Check(filename.FileNameTerms.Count == 1 && filename.FileNameTerms[0] == "invoice.pdf",
+            "Chinese filename operator keeps the filename term");
     }
 }

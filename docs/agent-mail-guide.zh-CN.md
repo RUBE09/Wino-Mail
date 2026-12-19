@@ -70,7 +70,7 @@ python ./scripts/development/windows/Export-AgentMailAttachments.py --help
 
 ## 离线回归验证
 
-仓库保留了不连接邮箱、不读取账户数据的离线探针，覆盖带引号搜索词和联系人解析、主别名与非主别名的发件人名称，以及 Gmail 资料地址的回退路径：
+仓库保留了不连接邮箱、不读取账户数据的离线探针，覆盖带引号搜索词和联系人解析、主别名与非主别名的发件人名称、Gmail 资料地址回退、附件归档安全，以及自动化规则、去重、历史限制和确定性分类：
 
 ```powershell
 pwsh -NoProfile -File .\scripts\development\windows\validation\run-agentmail-probes.ps1

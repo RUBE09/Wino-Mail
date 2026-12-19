@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsAotCompatible>false</IsAotCompatible>
+    <NoWarn>$(NoWarn);IDE0130</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../../../src/Wino.Mail.WinUI/Services/AgentAutomation.cs" Link="AgentAutomation.cs" />
+    <Compile Include="../../../../../src/Wino.Core.Domain/Enums/SpecialFolderType.cs" Link="SpecialFolderType.cs" />
+    <PackageReference Include="sqlite-net-pcl" />
+  </ItemGroup>
+</Project>
