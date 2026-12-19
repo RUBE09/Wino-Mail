@@ -68,6 +68,16 @@ python ./scripts/development/windows/Export-AgentMailAttachments.py --help
 
 脚本校验快照清单和 SHA-256 后，恢复到新的本地目录。它不会直接覆盖正在运行的客户端数据。应用数据库备份文件本身不加密，妥善保护备份目标。
 
+## 离线回归验证
+
+仓库保留了不连接邮箱、不读取账户数据的离线探针，覆盖带引号搜索词和联系人解析、主别名与非主别名的发件人名称，以及 Gmail 资料地址的回退路径：
+
+```powershell
+pwsh -NoProfile -File .\scripts\development\windows\validation\run-agentmail-probes.ps1
+```
+
+每个断言通过时输出 `PASS`；任一探针失败都会返回非零退出码。
+
 ## 项目和许可证
 
-自主开发副本位于 `D:\AgentWork\Projects\AgentMail`，抓取的上游仓库独立保留。仓库采用 GPLv3。私用构建可在本机进行；发布修改版时应遵守该许可证对源码提供等义务。
+自用分支维护在 <https://github.com/RUBE09/Wino-Mail>，上游项目为 `bkaankose/Wino-Mail`。仓库采用 GPLv3。私用构建可在本机进行；发布修改版时应遵守该许可证对源码提供等义务。
