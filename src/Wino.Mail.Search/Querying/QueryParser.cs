@@ -56,12 +56,12 @@ public enum QueryOperator
 
 // The query is read without any word list: a run of words that names someone in the index's graph becomes a person,
 // every other word is searched as text. That keeps it the same in every language. The only fixed syntax is Gmail's
-// operators (from:, to:, cc:, bcc:, has:attachment, filename:), whose keys are the same in every language.
+// operators (from:, to:, cc:, bcc:, has:attachment, filename:), with Chinese aliases only where an operator exists.
 public sealed class QueryParser
 {
     private const int MaxNameWords = 3;
 
-    private sealed record Token(string Raw, string Norm, int Start, int Length, QueryOperator Operator = QueryOperator.None, string Value = "");
+    private sealed record Token(string Raw, string Norm, int Start, int Length, QueryOperator Operator = QueryOperator.None, string Value = "", bool Quoted = false);
 
     public ParsedQuery Parse(string text, IPersonResolver? people)
     {
@@ -85,9 +85,29 @@ public sealed class QueryParser
         var i = 0;
         while (i < text.Length)
         {
-            while (i < text.Length && (char.IsWhiteSpace(text[i]) || IsEdgePunctuation(text[i])))
+            while (i < text.Length && (char.IsWhiteSpace(text[i]) || (IsEdgePunctuation(text[i]) && !IsQuoteStart(text[i]))))
             {
                 i++;
+            }
+
+            if (i >= text.Length)
+            {
+                break;
+            }
+
+            if (IsQuoteStart(text[i]))
+            {
+                if (TryQuoted(text, i, out var close))
+                {
+                    AddQuotedTokens(text, i + 1, close, tokens);
+                    i = close + 1;
+                }
+                else
+                {
+                    i++;
+                }
+
+                continue;
             }
 
             if (TryOperator(text, i) is { } op)
@@ -112,11 +132,53 @@ public sealed class QueryParser
             if (end > start)
             {
                 var raw = text[start..end];
-                tokens.Add(new Token(raw, SearchText.Normalize(raw), start, end - start));
+                var token = raw.AsSpan().Equals("有附件", StringComparison.Ordinal)
+                    ? new Token(raw, SearchText.Normalize(raw), start, end - start, QueryOperator.HasAttachment, "attachment")
+                    : new Token(raw, SearchText.Normalize(raw), start, end - start);
+                tokens.Add(token);
             }
         }
 
         return tokens;
+    }
+
+    private static bool IsQuoteStart(char c) => c is '"' or '“';
+
+    private static bool TryQuoted(string text, int start, out int close)
+    {
+        var closing = text[start] == '"' ? '"' : '”';
+        close = text.IndexOf(closing, start + 1);
+        return close > start;
+    }
+
+    private static void AddQuotedTokens(string text, int start, int end, List<Token> tokens)
+    {
+        var i = start;
+        while (i < end)
+        {
+            while (i < end && (char.IsWhiteSpace(text[i]) || IsEdgePunctuation(text[i])))
+            {
+                i++;
+            }
+
+            var tokenStart = i;
+            while (i < end && !char.IsWhiteSpace(text[i]))
+            {
+                i++;
+            }
+
+            var tokenEnd = i;
+            while (tokenEnd > tokenStart && IsEdgePunctuation(text[tokenEnd - 1]))
+            {
+                tokenEnd--;
+            }
+
+            if (tokenEnd > tokenStart)
+            {
+                var raw = text[tokenStart..tokenEnd];
+                tokens.Add(new Token(raw, SearchText.Normalize(raw), tokenStart, tokenEnd - tokenStart, Quoted: true));
+            }
+        }
     }
 
     // key:value, key: value or key:"quoted value". An unknown key, an empty value or has: with anything but attachment stays text.
@@ -125,7 +187,7 @@ public sealed class QueryParser
         var colon = -1;
         for (var k = start; k < text.Length && !char.IsWhiteSpace(text[k]); k++)
         {
-            if (text[k] == ':')
+            if (text[k] is ':' or '：')
             {
                 colon = k;
                 break;
@@ -138,12 +200,12 @@ public sealed class QueryParser
         }
 
         var key = text.AsSpan(start, colon - start);
-        var op = key.Equals("from", StringComparison.OrdinalIgnoreCase) ? QueryOperator.From
-            : key.Equals("to", StringComparison.OrdinalIgnoreCase) ? QueryOperator.To
-            : key.Equals("cc", StringComparison.OrdinalIgnoreCase) ? QueryOperator.Cc
-            : key.Equals("bcc", StringComparison.OrdinalIgnoreCase) ? QueryOperator.Bcc
-            : key.Equals("has", StringComparison.OrdinalIgnoreCase) ? QueryOperator.HasAttachment
-            : key.Equals("filename", StringComparison.OrdinalIgnoreCase) ? QueryOperator.FileName
+        var op = key.Equals("from", StringComparison.OrdinalIgnoreCase) || key.Equals("发件人", StringComparison.Ordinal) ? QueryOperator.From
+            : key.Equals("to", StringComparison.OrdinalIgnoreCase) || key.Equals("收件人", StringComparison.Ordinal) ? QueryOperator.To
+            : key.Equals("cc", StringComparison.OrdinalIgnoreCase) || key.Equals("抄送", StringComparison.Ordinal) ? QueryOperator.Cc
+            : key.Equals("bcc", StringComparison.OrdinalIgnoreCase) || key.Equals("密送", StringComparison.Ordinal) ? QueryOperator.Bcc
+            : key.Equals("has", StringComparison.OrdinalIgnoreCase) || key.Equals("附件", StringComparison.Ordinal) || key.Equals("有附件", StringComparison.Ordinal) ? QueryOperator.HasAttachment
+            : key.Equals("filename", StringComparison.OrdinalIgnoreCase) || key.Equals("文件名", StringComparison.Ordinal) ? QueryOperator.FileName
             : QueryOperator.None;
         if (op == QueryOperator.None)
         {
@@ -163,7 +225,12 @@ public sealed class QueryParser
             return null;
         }
 
-        var close = text[valueStart] == '"' ? text.IndexOf('"', valueStart + 1) : -1;
+        var close = -1;
+        if (IsQuoteStart(text[valueStart]))
+        {
+            TryQuoted(text, valueStart, out close);
+        }
+
         if (close > valueStart)
         {
             value = text[(valueStart + 1)..close].Trim();
@@ -184,7 +251,7 @@ public sealed class QueryParser
             }
 
             var first = valueStart;
-            while (first < valueEnd && text[first] == '"')
+            while (first < valueEnd && text[first] is '"' or '“' or '”')
             {
                 first++;
             }
@@ -258,7 +325,7 @@ public sealed class QueryParser
         }
 
         var run = 0;
-        while (run < MaxNameWords && i + run < tokens.Count && tokens[i + run].Operator == QueryOperator.None)
+        while (run < MaxNameWords && i + run < tokens.Count && tokens[i + run].Operator == QueryOperator.None && !tokens[i + run].Quoted)
         {
             run++;
         }

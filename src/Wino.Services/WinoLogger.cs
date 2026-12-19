@@ -21,6 +21,8 @@ namespace Wino.Services;
 
 public class WinoLogger : IWinoLogger
 {
+    public const string SentryTelemetrySuppressedSwitchName = "Wino.DisableSentryTelemetry";
+
     private const string SentryDiagnosticIdTag = "diagnostic_id";
     private const string DiagnosticIdLogProperty = "DiagnosticId";
     private const string AppVersionTag = "app_version";
@@ -71,73 +73,85 @@ public class WinoLogger : IWinoLogger
 #endif
     }
 
+    private static bool IsSentryTelemetrySuppressed
+        => AppContext.TryGetSwitch(SentryTelemetrySuppressedSwitchName, out var isSuppressed) && isSuppressed;
+
     public void SetupLogger(string fullLogFilePath)
     {
         var telemetryContext = _telemetryContextProvider.GetCurrent();
         var diagnosticId = telemetryContext.DiagnosticId;
+        var isSentryTelemetrySuppressed = IsSentryTelemetrySuppressed;
 
-        // Initialize Sentry
-        SentrySdk.Init(options =>
+        if (!isSentryTelemetrySuppressed)
         {
-            options.Dsn = _applicationConfiguration.SentryDNS;
-            // Native crash handler and offline envelope cache must live under Wino's data folder.
-            // Without this the native SDK defaults to '<working directory>\.sentry-native',
-            // which litters folders the app was launched from (file and protocol activations).
-            options.CacheDirectoryPath = _applicationConfiguration.ApplicationDataFolderPath;
-            options.Environment = _appMetadataService.SentryEnvironment;
-            options.Release = _appMetadataService.SentryRelease;
-            options.DefaultTags[SentryDiagnosticIdTag] = diagnosticId;
-            options.DefaultTags[AppVersionTag] = _appMetadataService.AppVersion;
-            options.DefaultTags[BuildConfigurationTag] = _appMetadataService.BuildConfiguration;
-            options.DefaultTags[PackageNameTag] = _appMetadataService.PackageName;
-            options.DefaultTags[DistTag] = _appMetadataService.SentryDist;
-            options.DefaultTags[AppModeTag] = telemetryContext.AppMode;
-            options.SendDefaultPii = false;
-#if DEBUG
-            options.Debug = false;
-#else
-            options.Debug = false;
-#endif
-            options.AutoSessionTracking = true;
-
-            // Set user context, filter out expected conditions and scrub encoded secrets.
-            options.SetBeforeSend((sentryEvent, hint) =>
+            // Initialize Sentry
+            SentrySdk.Init(options =>
             {
-                var currentContext = _telemetryContextProvider.GetCurrent();
-                var isUserInitiated = sentryEvent.Tags.TryGetValue(UserInitiatedTag, out var userInitiated)
-                    && string.Equals(userInitiated, bool.TrueString, StringComparison.OrdinalIgnoreCase);
+                options.Dsn = _applicationConfiguration.SentryDNS;
+                // Native crash handler and offline envelope cache must live under Wino's data folder.
+                // Without this the native SDK defaults to '<working directory>\.sentry-native',
+                // which litters folders the app was launched from (file and protocol activations).
+                options.CacheDirectoryPath = _applicationConfiguration.ApplicationDataFolderPath;
+                options.Environment = _appMetadataService.SentryEnvironment;
+                options.Release = _appMetadataService.SentryRelease;
+                options.DefaultTags[SentryDiagnosticIdTag] = diagnosticId;
+                options.DefaultTags[AppVersionTag] = _appMetadataService.AppVersion;
+                options.DefaultTags[BuildConfigurationTag] = _appMetadataService.BuildConfiguration;
+                options.DefaultTags[PackageNameTag] = _appMetadataService.PackageName;
+                options.DefaultTags[DistTag] = _appMetadataService.SentryDist;
+                options.DefaultTags[AppModeTag] = telemetryContext.AppMode;
+                options.SendDefaultPii = false;
+#if DEBUG
+                options.Debug = false;
+#else
+                options.Debug = false;
+#endif
+                options.AutoSessionTracking = true;
 
-                if (!currentContext.IsTelemetryEnabled && !isUserInitiated)
-                    return null;
+                // Set user context, filter out expected conditions and scrub encoded secrets.
+                options.SetBeforeSend((sentryEvent, hint) =>
+                {
+                    var currentContext = _telemetryContextProvider.GetCurrent();
+                    var isUserInitiated = sentryEvent.Tags.TryGetValue(UserInitiatedTag, out var userInitiated)
+                        && string.Equals(userInitiated, bool.TrueString, StringComparison.OrdinalIgnoreCase);
 
-                if (!isUserInitiated && ShouldDropEvent(sentryEvent))
-                    return null;
+                    if (!currentContext.IsTelemetryEnabled && !isUserInitiated)
+                        return null;
 
-                WinoSentryEventScrubber.Scrub(sentryEvent);
-                ApplyDiagnosticId(sentryEvent, currentContext.DiagnosticId);
-                ApplyAppMetadata(sentryEvent);
-                sentryEvent.SetTag(AppModeTag, currentContext.AppMode);
-                return sentryEvent;
+                    if (!isUserInitiated && ShouldDropEvent(sentryEvent))
+                        return null;
+
+                    WinoSentryEventScrubber.Scrub(sentryEvent);
+                    ApplyDiagnosticId(sentryEvent, currentContext.DiagnosticId);
+                    ApplyAppMetadata(sentryEvent);
+                    sentryEvent.SetTag(AppModeTag, currentContext.AppMode);
+                    return sentryEvent;
+                });
+
+                options.SetBeforeBreadcrumb((breadcrumb, hint) => WinoSentryEventScrubber.Scrub(breadcrumb));
             });
 
-            options.SetBeforeBreadcrumb((breadcrumb, hint) => WinoSentryEventScrubber.Scrub(breadcrumb));
-        });
+            ApplyDiagnosticIdToScope(diagnosticId);
+            ApplyAppMetadataToScope();
+            RegisterPreferenceChangedHandler();
+        }
 
-        ApplyDiagnosticIdToScope(diagnosticId);
-        ApplyAppMetadataToScope();
-        RegisterPreferenceChangedHandler();
-
-        Log.Logger = new LoggerConfiguration()
+        var loggerConfiguration = new LoggerConfiguration()
                     .MinimumLevel.ControlledBy(_levelSwitch)
                     .WriteTo.File(fullLogFilePath, retainedFileCountLimit: 3, rollOnFileSizeLimit: true, rollingInterval: RollingInterval.Day)
-                    // Sentry breadcrumbs must go through the explicit sanitized telemetry APIs.
-                    // Local structured logs can contain mailbox or filesystem identifiers.
-                    .WriteTo.Sentry(minimumBreadcrumbLevel: Serilog.Events.LogEventLevel.Fatal,
-                                   minimumEventLevel: Serilog.Events.LogEventLevel.Fatal)
                     .WriteTo.Debug()
                     .Enrich.FromLogContext()
-                    .Enrich.With(new DiagnosticIdEnricher(_preferencesService))
-                    .CreateLogger();
+                    .Enrich.With(new DiagnosticIdEnricher(_preferencesService));
+
+        if (!isSentryTelemetrySuppressed)
+        {
+            // Sentry breadcrumbs must go through the explicit sanitized telemetry APIs.
+            // Local structured logs can contain mailbox or filesystem identifiers.
+            loggerConfiguration.WriteTo.Sentry(minimumBreadcrumbLevel: Serilog.Events.LogEventLevel.Fatal,
+                                               minimumEventLevel: Serilog.Events.LogEventLevel.Fatal);
+        }
+
+        Log.Logger = loggerConfiguration.CreateLogger();
     }
 
     public void LogDraftUpdateFailure(System.Guid accountId, System.Guid messageId)
@@ -145,6 +159,9 @@ public class WinoLogger : IWinoLogger
 
     public void TrackEvent(string eventName, Dictionary<string, string> properties = null)
     {
+        if (IsSentryTelemetrySuppressed)
+            return;
+
         var telemetryContext = _telemetryContextProvider.GetCurrent();
         if (!telemetryContext.IsTelemetryEnabled)
             return;
@@ -168,7 +185,7 @@ public class WinoLogger : IWinoLogger
 
     public void CaptureException(Exception exception, string operationName = null, Dictionary<string, string> properties = null)
     {
-        if (exception == null) return;
+        if (exception == null || IsSentryTelemetrySuppressed) return;
 
         var telemetryContext = _telemetryContextProvider.GetCurrent();
         if (!telemetryContext.IsTelemetryEnabled)
@@ -200,7 +217,7 @@ public class WinoLogger : IWinoLogger
 
     public async Task UploadDiagnosticLogsAsync(string logArchivePath, string diagnosticId)
     {
-        if (string.IsNullOrWhiteSpace(logArchivePath)) return;
+        if (string.IsNullOrWhiteSpace(logArchivePath) || IsSentryTelemetrySuppressed) return;
 
         var sentryEvent = new SentryEvent
         {

@@ -20,7 +20,7 @@ namespace Wino.Authentication;
 
 public sealed class GmailAuthenticator : BaseAuthenticator, IGmailAuthenticator
 {
-    private static readonly HttpClient HttpClient = new();
+    private static readonly HttpClient HttpClient = new(SystemHttpProxy.CreateHandler(), disposeHandler: true);
     private static readonly ILogger Logger = Log.ForContext<GmailAuthenticator>();
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> TokenLocks = new(StringComparer.Ordinal);
     private readonly IGoogleAuthorizationCodeReceiver _codeReceiver;

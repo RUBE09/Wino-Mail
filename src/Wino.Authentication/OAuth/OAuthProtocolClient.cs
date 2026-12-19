@@ -128,7 +128,7 @@ public sealed class OAuthProtocolClient : IOAuthProtocolClient
 
     private static HttpClient CreateHttpClient()
     {
-        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        var client = new HttpClient(Wino.Authentication.SystemHttpProxy.CreateHandler(allowAutoRedirect: false), disposeHandler: true)
         {
             Timeout = TimeSpan.FromSeconds(30),
             MaxResponseContentBufferSize = 1024 * 1024

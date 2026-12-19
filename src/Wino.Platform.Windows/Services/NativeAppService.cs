@@ -151,7 +151,7 @@ public partial class NativeAppService : INativeAppService, IAppMetadataService, 
         return await completion.Task;
     }
     private const uint AbmGetTaskbarPosition = 0x00000005;
-    private const string WinoStartupTaskId = "WinoStartupId";
+    private static string StartupTaskId => Wino.NotificationHost.Contracts.ReleaseIdentity.Current.StartupTaskId;
 
     public Func<IntPtr> GetCoreWindowHwnd { get; set; } = static () => IntPtr.Zero;
 
@@ -220,6 +220,7 @@ public partial class NativeAppService : INativeAppService, IAppMetadataService, 
         "Sideload" => WindowsAppDistribution.Sideload,
         "Beta" => WindowsAppDistribution.Beta,
         "Debug" => WindowsAppDistribution.Debug,
+        "AgentMailSideload" => WindowsAppDistribution.AgentMailSideload,
         _ => WindowsAppDistribution.Store
     };
 
@@ -243,7 +244,7 @@ public partial class NativeAppService : INativeAppService, IAppMetadataService, 
     {
         try
         {
-            var task = await StartupTask.GetAsync(WinoStartupTaskId);
+            var task = await StartupTask.GetAsync(StartupTaskId);
 
             if (isEnabled)
             {
@@ -269,7 +270,7 @@ public partial class NativeAppService : INativeAppService, IAppMetadataService, 
     {
         try
         {
-            var task = await StartupTask.GetAsync(WinoStartupTaskId);
+            var task = await StartupTask.GetAsync(StartupTaskId);
 
             return task.State.AsStartupBehaviorResult();
         }

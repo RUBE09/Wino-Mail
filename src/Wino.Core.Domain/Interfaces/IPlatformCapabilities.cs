@@ -33,6 +33,9 @@ public interface IPlatformCapabilities
     /// <summary>The platform can receive relay pushes (APNs). Live notifications follow the app-wide sync method on desktop and are always on when mobile.</summary>
     bool RemoteNotifications { get; }
 
+    /// <summary>The app may use Wino's online services, including relay sync and managed intelligence. Independent builds can turn them off.</summary>
+    bool WinoOnlineServices => true;
+
     /// <summary>Each app mode has its own taskbar entry, so the window's taskbar identity can follow the mode (Windows).</summary>
     bool AppModeTaskbarIdentity { get; }
 

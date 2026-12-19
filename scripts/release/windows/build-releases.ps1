@@ -1,16 +1,24 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-Builds Store, Beta, and stable sideload packages from one Release compilation.
+Builds Store, Beta, stable sideload, and Agent Mail local sideload packages from one Release compilation.
 .DESCRIPTION
 Asks whether to translate missing resources, then for channels and architectures.
 Reads the source manifest version. Outputs verified packages under
-<OutputRoot>\<version>\<Store|Beta|Sideload>, with the shared PDB files in
+<OutputRoot>\<version>\<Store|Beta|Sideload|AgentMailSideload>, with the shared PDB files in
 <OutputRoot>\<version>\Symbols. See docs/releases-windows.md.
 .PARAMETER Translate
 Run scripts/localization/translate_resources.py --apply before building, without asking.
 .PARAMETER SkipTranslation
 Build without translating and without asking. -NonInteractive alone also skips translation.
+.PARAMETER AgentMailSideload
+Build the independent AgentWork.AgentMail local sideload package, signed with a local certificate.
+It uses no Azure signing account, download feed, or upstream Wino package identity.
+.PARAMETER AgentMailPublisher
+Publisher subject for the Agent Mail sideload certificate. Defaults to the profile publisher (CN=AgentWork),
+or to the selected certificate subject when only a thumbprint is supplied.
+.PARAMETER AgentMailCertificateThumbprint
+Thumbprint of a local code-signing certificate in Cert:\CurrentUser\My. Overrides WINO_AGENTMAIL_CERTIFICATE_THUMBPRINT.
 #>
 [CmdletBinding()]
 param(
@@ -20,9 +28,13 @@ param(
     [switch]$Store,
     [switch]$Beta,
     [switch]$Sideload,
+    [switch]$AgentMailSideload,
     [ValidateSet('x86', 'x64', 'ARM64')][string[]]$Architectures = @('x64'),
     [string]$BetaAssetsPath,
+    [string]$AgentMailAssetsPath,
     [string]$StoreTestCertificateThumbprint,
+    [string]$AgentMailPublisher,
+    [string]$AgentMailCertificateThumbprint,
     [string]$OutputRoot = $env:WINO_RELEASES_ROOT
 )
 
@@ -33,8 +45,18 @@ if ([string]::IsNullOrWhiteSpace($OutputRoot)) { throw 'Set the WINO_RELEASES_RO
 $script:ReleaseRepositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
 $script:SideloadIdentityName = 'WinoMail.Sideload'
 $script:BetaAssetsPath = $BetaAssetsPath
+$script:AgentMailAssetsPath = $AgentMailAssetsPath
 $script:ReleaseOutputRoot = [IO.Path]::GetFullPath($OutputRoot)
 $script:SideloadPublisher = 'CN=Burak Kaan Köse, O=Burak Kaan Köse, L=Wroclaw, S=Dolnośląskie, C=PL'
+$script:AgentMailPublisher = $null
+
+function Test-ReleaseSelectionChannel {
+    param([object]$Selection, [string]$Name)
+
+    if ($null -eq $Selection) { return $false }
+    $property = $Selection.PSObject.Properties[$Name]
+    return $null -ne $property -and [bool]$property.Value
+}
 
 function Read-ReleaseChoice {
     param([string]$Prompt, [hashtable]$Choices)
@@ -53,13 +75,14 @@ function Read-ReleaseSelection {
     $store = Read-ReleaseChoice 'Store release? (yes/no)' $yesNo
     $beta = Read-ReleaseChoice 'Beta release? (yes/no)' $yesNo
     $sideload = Read-ReleaseChoice 'Stable sideload release? (yes/no)' $yesNo
-    if (-not $store -and -not $beta -and -not $sideload) { return $null }
+    $agentMailSideload = Read-ReleaseChoice 'Agent Mail sideload release? (yes/no)' $yesNo
+    if (-not $store -and -not $beta -and -not $sideload -and -not $agentMailSideload) { return $null }
 
     $architectures = Read-ReleaseChoice 'Architectures? (1 = x64 only, 2 = All)' @{
         '1' = @('x64'); 'x64' = @('x64'); 'x64 only' = @('x64')
         '2' = @('x86', 'x64', 'ARM64'); 'all' = @('x86', 'x64', 'ARM64')
     }
-    return [pscustomobject]@{ Store = $store; Beta = $beta; Sideload = $sideload; Architectures = @($architectures) }
+    return [pscustomobject]@{ Store = $store; Beta = $beta; Sideload = $sideload; AgentMailSideload = $agentMailSideload; Architectures = @($architectures) }
 }
 
 function Get-ReleaseVersion {
@@ -112,8 +135,11 @@ function New-ReleasePlan {
     $versionRoot = Resolve-ReleaseChildPath $outputRoot $version
     # FolderName names the bundle and its versioned directory on the download site, independent of the local layout.
     $sideloadChannels = @()
-    if ($Selection.Beta) { $sideloadChannels += [pscustomobject]@{ Name = 'Beta'; FolderName = "WinoMail_Beta_$version" } }
-    if ($Selection.Sideload) { $sideloadChannels += [pscustomobject]@{ Name = 'Sideload'; FolderName = "WinoMail_SideloadRelease_$(([version]$version).ToString(3))" } }
+    if ($Selection.Beta) { $sideloadChannels += [pscustomobject]@{ Name = 'Beta'; FolderName = "WinoMail_Beta_$version"; Signing = 'Azure'; AppInstaller = $true } }
+    if ($Selection.Sideload) { $sideloadChannels += [pscustomobject]@{ Name = 'Sideload'; FolderName = "WinoMail_SideloadRelease_$(([version]$version).ToString(3))"; Signing = 'Azure'; AppInstaller = $true } }
+    if (Test-ReleaseSelectionChannel $Selection 'AgentMailSideload') {
+        $sideloadChannels += [pscustomobject]@{ Name = 'AgentMailSideload'; FolderName = "AgentMail_Sideload_$version"; Signing = 'Local'; AppInstaller = $false }
+    }
     $destinations = @()
     if ($Selection.Store) { $destinations += Join-Path $versionRoot 'Store' }
     foreach ($channel in $sideloadChannels) { $destinations += Join-Path $versionRoot $channel.Name }
@@ -128,6 +154,7 @@ function New-ReleasePlan {
         OutputRoot = $outputRoot; VersionRoot = $versionRoot; SymbolsPath = Join-Path $versionRoot 'Symbols'
         Destinations = $destinations; SideloadChannels = $sideloadChannels
         BetaAssetsPath = if ($script:BetaAssetsPath) { [IO.Path]::GetFullPath($script:BetaAssetsPath) } else { Join-Path $RepositoryRoot 'scripts/release/Assets/Beta' }
+        AgentMailAssetsPath = if ($script:AgentMailAssetsPath) { [IO.Path]::GetFullPath($script:AgentMailAssetsPath) } else { Join-Path $RepositoryRoot 'scripts/development/windows/DebugAssets' }
     }
 }
 
@@ -149,7 +176,11 @@ function Get-ReleaseTools {
 
     $sdkRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'
     $required = @('makeappx.exe', 'makepri.exe')
-    if ($Selection.Store -or $Selection.Beta -or $Selection.Sideload) { $required += 'signtool.exe' }
+    $needsSigning = (Test-ReleaseSelectionChannel $Selection 'Store') -or
+        (Test-ReleaseSelectionChannel $Selection 'Beta') -or
+        (Test-ReleaseSelectionChannel $Selection 'Sideload') -or
+        (Test-ReleaseSelectionChannel $Selection 'AgentMailSideload')
+    if ($needsSigning) { $required += 'signtool.exe' }
     $sdk = Get-ChildItem -LiteralPath $sdkRoot -Directory | Where-Object { $_.Name -match '^10\.0\.\d+\.\d+$' } |
         Sort-Object { [version]$_.Name } -Descending | Where-Object {
             $directory = $_.FullName
@@ -160,7 +191,7 @@ function Get-ReleaseTools {
         # Use the repository-pinned SDK's MSBuild. VS 2022's SDK resolver cannot load .NET 11.
         MSBuild = $dotnet; MakeAppx = Join-Path $sdk.FullName 'x64/makeappx.exe'
         MakePri = Join-Path $sdk.FullName 'x64/makepri.exe'
-        SignTool = if ($Selection.Store -or $Selection.Beta -or $Selection.Sideload) { Join-Path $sdk.FullName 'x64/signtool.exe' } else { $null }
+        SignTool = if ($needsSigning) { Join-Path $sdk.FullName 'x64/signtool.exe' } else { $null }
     }
 }
 
@@ -201,6 +232,72 @@ function Get-StoreSigningCertificate {
 
     Write-Host "Store test signing certificate: $($certificate.Thumbprint) (expires $($certificate.NotAfter.ToString('u')))"
     return $certificate
+}
+
+function Get-AgentMailSideloadConfiguration {
+    param([object]$Plan, [string]$Publisher, [string]$Thumbprint)
+
+    $profile = Get-ReleaseProfile $Plan 'AgentMailSideload'
+    $explicitPublisher = $Publisher
+    if ([string]::IsNullOrWhiteSpace($explicitPublisher)) {
+        $explicitPublisher = [Environment]::GetEnvironmentVariable('WINO_AGENTMAIL_PUBLISHER')
+    }
+    if (-not [string]::IsNullOrWhiteSpace($explicitPublisher)) { $explicitPublisher = $explicitPublisher.Trim() }
+
+    if ([string]::IsNullOrWhiteSpace($Thumbprint)) {
+        $Thumbprint = [Environment]::GetEnvironmentVariable('WINO_AGENTMAIL_CERTIFICATE_THUMBPRINT')
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Thumbprint)) { $Thumbprint = $Thumbprint.Trim() }
+
+    $defaultPublisher = if ([string]::IsNullOrWhiteSpace($explicitPublisher)) { [string]$profile.Publisher } else { $explicitPublisher }
+    if ([string]::IsNullOrWhiteSpace($defaultPublisher)) { throw 'The Agent Mail sideload publisher is empty.' }
+    if ($defaultPublisher -ceq $script:SideloadPublisher -or $defaultPublisher -ceq $Plan.StorePublisher) {
+        throw 'The Agent Mail sideload package must use its own publisher, not the upstream Wino Store or sideload publisher.'
+    }
+
+    $now = Get-Date
+    $certificate = $null
+    if (-not [string]::IsNullOrWhiteSpace($Thumbprint)) {
+        $normalized = $Thumbprint.Replace(' ', '').ToUpperInvariant()
+        if ($normalized -notmatch '^[0-9A-F]{40}$') {
+            throw 'The Agent Mail sideload certificate thumbprint must contain exactly 40 hexadecimal characters.'
+        }
+        $certificates = @(Get-Item -LiteralPath "Cert:\CurrentUser\My\$normalized" -ErrorAction SilentlyContinue)
+        if ($certificates.Count -eq 0) {
+            throw "No Agent Mail sideload signing certificate was found in Cert:\CurrentUser\My with thumbprint $normalized. Import a code-signing certificate with an accessible private key; the release script never creates or exports certificates."
+        }
+        $certificate = $certificates[0]
+        $publisherValue = if ([string]::IsNullOrWhiteSpace($explicitPublisher)) { [string]$certificate.Subject } else { $explicitPublisher }
+    }
+    else {
+        $publisherValue = $defaultPublisher
+        $certificates = @(Get-ChildItem Cert:\CurrentUser\My | Where-Object {
+            $_.Subject -ceq $publisherValue -and $_.HasPrivateKey -and
+            $_.NotBefore -le $now -and $_.NotAfter -gt $now -and
+            @($_.EnhancedKeyUsageList | Where-Object { $_.ObjectId -eq '1.3.6.1.5.5.7.3.3' }).Count -gt 0
+        } | Sort-Object NotBefore -Descending)
+        if ($certificates.Count -eq 0) {
+            throw "No Agent Mail sideload signing certificate was found in Cert:\CurrentUser\My for publisher '$publisherValue'. Import a local code-signing certificate for that subject, pass -AgentMailCertificateThumbprint, or set WINO_AGENTMAIL_CERTIFICATE_THUMBPRINT. The release script never creates or exports certificates."
+        }
+        $certificate = $certificates[0]
+    }
+
+    if ([string]::IsNullOrWhiteSpace($publisherValue)) { throw 'The Agent Mail sideload publisher is empty.' }
+    if ($publisherValue -ceq $script:SideloadPublisher -or $publisherValue -ceq $Plan.StorePublisher) {
+        throw 'The Agent Mail sideload package must use its own publisher, not the upstream Wino Store or sideload publisher.'
+    }
+    if ($certificate.Subject -cne $publisherValue) {
+        throw "The Agent Mail sideload signing certificate subject '$($certificate.Subject)' does not match the package publisher '$publisherValue'. Pass -AgentMailPublisher '$($certificate.Subject)' to use this certificate, or select a certificate for $publisherValue."
+    }
+    if (-not $certificate.HasPrivateKey) { throw 'The Agent Mail sideload signing certificate does not have an accessible private key.' }
+    if ($certificate.NotBefore -gt $now -or $certificate.NotAfter -le $now) { throw 'The Agent Mail sideload signing certificate is not currently valid.' }
+    if (@($certificate.EnhancedKeyUsageList | Where-Object { $_.ObjectId -eq '1.3.6.1.5.5.7.3.3' }).Count -eq 0) {
+        throw 'The Agent Mail sideload signing certificate is not valid for code signing.'
+    }
+
+    $script:AgentMailPublisher = $publisherValue
+    Write-Host "Agent Mail sideload signing certificate: $($certificate.Thumbprint) (expires $($certificate.NotAfter.ToString('u')))"
+    return [pscustomobject]@{ Publisher = $publisherValue; Certificate = $certificate }
 }
 
 function Get-ReleaseSigningConfiguration {
@@ -418,11 +515,15 @@ function Get-PriCandidates {
 }
 
 function Get-ReleaseProfile {
-    param([object]$Plan, [ValidateSet('Store', 'Beta', 'Sideload')][string]$Channel)
+    param([object]$Plan, [ValidateSet('Store', 'Beta', 'Sideload', 'AgentMailSideload')][string]$Channel)
 
     $path = if ($Channel -eq 'Store') { Join-Path $script:ReleaseRepositoryRoot 'src/Wino.Mail.WinUI/release-profile.json' }
         else { Join-Path $PSScriptRoot "profiles/$Channel.json" }
-    return Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+    $profile = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+    if ($Channel -eq 'AgentMailSideload' -and -not [string]::IsNullOrWhiteSpace([string]$script:AgentMailPublisher)) {
+        $profile.Publisher = [string]$script:AgentMailPublisher
+    }
+    return $profile
 }
 
 function Get-ReleaseBrandingPaths {
@@ -432,7 +533,7 @@ function Get-ReleaseBrandingPaths {
         [IO.Path]::GetRelativePath($Layout, $_.FullName).Replace('\', '/')
     } | Where-Object {
         ($_ -match '^Assets/AppEntries/.+\.(png|svg)$' -and $_ -notmatch '/_Sources/') -or
-        $_ -match '^Assets/(Wino_Icon\.ico|WinoLogo\.png|StoreLogo[^/]*\.png)$' -or
+        $_ -match '^Assets/(Wino_Icon(_Unread)?\.ico|StoreLogo[^/]*\.png)$' -or
         $_ -eq 'EML/eml.png'
     } | Sort-Object)
 }
@@ -442,15 +543,16 @@ function Set-ReleaseLayoutProfile {
 
     $Profile | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $Layout 'release-profile.json') -Encoding utf8
     Set-WinoManifestProfile $Manifest $Profile
-    if ($Profile.Distribution -eq 'Beta') {
+    if ($Profile.Distribution -in @('Beta', 'AgentMailSideload')) {
+        $artworkPath = if ($Profile.Distribution -eq 'Beta') { $Plan.BetaAssetsPath } else { $Plan.AgentMailAssetsPath }
         $paths = @(Get-ReleaseBrandingPaths $Layout)
         if ($paths.Count -eq 0) { throw 'The package contains no branding assets.' }
         foreach ($relative in $paths) {
-            $source = Resolve-ReleaseChildPath $Plan.BetaAssetsPath $relative
+            $source = Resolve-ReleaseChildPath $artworkPath $relative
             if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Supply beta artwork at $source. No stable artwork fallback is permitted." }
         }
         foreach ($relative in $paths) {
-            Copy-Item -LiteralPath (Resolve-ReleaseChildPath $Plan.BetaAssetsPath $relative) -Destination (Resolve-ReleaseChildPath $Layout $relative)
+            Copy-Item -LiteralPath (Resolve-ReleaseChildPath $artworkPath $relative) -Destination (Resolve-ReleaseChildPath $Layout $relative)
         }
     }
 }
@@ -515,7 +617,9 @@ function New-SideloadPackage {
         throw "Sideload resource candidates differ from the compiled resources for $Architecture."
     }
 
-    $package = Join-Path $Staging "$Channel/packages/WinoMail_${Channel}_$($Plan.Version)_$Architecture.msix"
+    $packageName = if ($Channel -eq 'AgentMailSideload') { "AgentMail_Sideload_$($Plan.Version)_$Architecture.msix" }
+        else { "WinoMail_${Channel}_$($Plan.Version)_$Architecture.msix" }
+    $package = Join-Path $Staging "$Channel/packages/$packageName"
     $null = New-Item -ItemType Directory -Path (Split-Path $package) -Force
     Invoke-ReleaseTool $Tools.MakeAppx @('pack', '/d', $layout, '/p', $package, '/h', 'SHA256') (Join-Path $Staging "logs/pack-$Architecture.log")
     return $package
@@ -580,6 +684,99 @@ function Assert-PackagedReleaseProfile {
         $profile.PackageName -cne [string]$Manifest.Package.Identity.Name -or $profile.Publisher -cne [string]$Manifest.Package.Identity.Publisher) {
         throw 'The packaged release profile does not match its manifest or distribution.'
     }
+
+    $startupTaskId = 'WinoStartupId'
+    $profileStartupTaskId = Get-ProfileProperty $profile 'StartupTaskId'
+    if ($null -ne $profileStartupTaskId) {
+        if ([string]::IsNullOrWhiteSpace([string]$profileStartupTaskId)) { throw 'The packaged release profile StartupTaskId is empty.' }
+        $startupTaskId = [string]$profileStartupTaskId
+    }
+    $expectedStartupTaskId = 'WinoStartupId'
+    $expectedStartupTask = Get-ProfileProperty $expected 'StartupTaskId'
+    if ($null -ne $expectedStartupTask) {
+        if ([string]::IsNullOrWhiteSpace([string]$expectedStartupTask)) { throw 'The expected release profile StartupTaskId is empty.' }
+        $expectedStartupTaskId = [string]$expectedStartupTask
+    }
+    if ($startupTaskId -cne $expectedStartupTaskId) {
+        throw 'The packaged release profile StartupTaskId does not match its distribution.'
+    }
+    $startupTasks = @($Manifest.Package.SelectNodes(".//*[local-name()='StartupTask']"))
+    if ($startupTasks.Count -eq 0) { throw 'The packaged release manifest has no StartupTask.' }
+    foreach ($startup in $startupTasks) {
+        if ([string]$startup.GetAttribute('TaskId') -cne $startupTaskId) {
+            throw 'The StartupTask manifest and release profile IDs differ.'
+        }
+    }
+
+    $protocols = @($Manifest.Package.SelectNodes(".//*[local-name()='Protocol']"))
+    $removeProtocolNames = Get-ProfileProperty $expected 'RemoveProtocolNames'
+    if ($null -ne $removeProtocolNames) {
+        foreach ($candidate in @($removeProtocolNames)) {
+            if ([string]::IsNullOrWhiteSpace([string]$candidate)) { throw 'The expected release profile has an empty removed protocol name.' }
+            foreach ($protocol in $protocols) {
+                if ([string]::Equals([string]$protocol.GetAttribute('Name'), [string]$candidate, [StringComparison]::OrdinalIgnoreCase)) {
+                    throw "The packaged release manifest still declares the removed protocol $candidate."
+                }
+            }
+        }
+    }
+    $protocolNames = Get-ProfileProperty $expected 'ProtocolNames'
+    $protocolDisplayNames = Get-ProfileProperty $expected 'ProtocolDisplayNames'
+    $renames = @()
+    if ($null -ne $protocolNames) {
+        $entries = if ($protocolNames -is [Collections.IDictionary]) {
+            @($protocolNames.Keys | ForEach-Object { [pscustomobject]@{ Name = [string]$_; Value = [string]$protocolNames[$_] } })
+        }
+        else {
+            @($protocolNames.PSObject.Properties | ForEach-Object { [pscustomobject]@{ Name = [string]$_.Name; Value = [string]$_.Value } })
+        }
+        foreach ($item in $entries) {
+            if ([string]::IsNullOrWhiteSpace($item.Name) -or [string]::IsNullOrWhiteSpace($item.Value)) {
+                throw 'The expected release profile has an empty protocol name.'
+            }
+            $renames += [pscustomobject]@{ Source = $item.Name; Target = $item.Value }
+        }
+    }
+    foreach ($rename in $renames) {
+        $targets = @($protocols | Where-Object {
+            [string]::Equals([string]$_.GetAttribute('Name'), $rename.Target, [StringComparison]::OrdinalIgnoreCase)
+        })
+        if ($targets.Count -ne 1) { throw "The packaged release manifest must declare exactly one $($rename.Target) protocol." }
+        if (-not [string]::Equals($rename.Source, $rename.Target, [StringComparison]::OrdinalIgnoreCase)) {
+            $sources = @($protocols | Where-Object {
+                [string]::Equals([string]$_.GetAttribute('Name'), $rename.Source, [StringComparison]::OrdinalIgnoreCase)
+            })
+            if ($sources.Count -gt 0) { throw "The packaged release manifest still declares the renamed protocol $($rename.Source)." }
+        }
+    }
+    if ($null -ne $protocolDisplayNames) {
+        $displayEntries = if ($protocolDisplayNames -is [Collections.IDictionary]) {
+            @($protocolDisplayNames.Keys | ForEach-Object { [pscustomobject]@{ Name = [string]$_; Value = [string]$protocolDisplayNames[$_] } })
+        }
+        else {
+            @($protocolDisplayNames.PSObject.Properties | ForEach-Object { [pscustomobject]@{ Name = [string]$_.Name; Value = [string]$_.Value } })
+        }
+        foreach ($item in $displayEntries) {
+            if ([string]::IsNullOrWhiteSpace($item.Name) -or [string]::IsNullOrWhiteSpace($item.Value)) {
+                throw 'The expected release profile has an empty protocol display name.'
+            }
+            $targetName = Get-ProfileMapValue $protocolNames $item.Name
+            if ($null -ne $targetName) {
+                if ([string]::IsNullOrWhiteSpace([string]$targetName)) { throw "The expected release profile protocol name for $($item.Name) is empty." }
+                $targetName = [string]$targetName
+            }
+            else { $targetName = $item.Name }
+            $targets = @($protocols | Where-Object {
+                [string]::Equals([string]$_.GetAttribute('Name'), $targetName, [StringComparison]::OrdinalIgnoreCase)
+            })
+            if ($targets.Count -ne 1) { throw "The packaged release manifest must declare exactly one $targetName protocol." }
+            $display = $targets[0].SelectSingleNode("*[local-name()='DisplayName']")
+            if ($null -eq $display -or [string]$display.InnerText -cne $item.Value) {
+                throw "The packaged release manifest display name for $targetName differs from the release profile."
+            }
+        }
+    }
+
     $entries = @{ App = 'Mail'; CalendarApp = 'Calendar'; ContactsApp = 'People'; ToDoApp = 'Tasks' }
     foreach ($app in $Manifest.Package.Applications.Application) {
         $mode = $entries[[string]$app.Id]
@@ -786,6 +983,20 @@ function Sign-SideloadRelease {
     finally { Remove-Item -LiteralPath $metadataPath -ErrorAction SilentlyContinue }
 }
 
+function Sign-AgentMailSideloadRelease {
+    param([string]$Bundle, [object]$Plan, [object]$Tools, [object]$AgentMailSigning, [string]$Staging, [string]$Channel = 'AgentMailSideload')
+
+    if ($null -eq $AgentMailSigning) { throw 'The Agent Mail sideload signing configuration is missing.' }
+    $profile = Get-ReleaseProfile $Plan $Channel
+    $manifest = Get-ArchiveXml $Bundle 'AppxMetadata/AppxBundleManifest.xml'
+    Assert-ReleaseIdentity $manifest.Bundle.Identity $profile.PackageName $AgentMailSigning.Publisher $Plan.Version
+    Invoke-ReleaseTool $Tools.SignTool @('sign', '/fd', 'SHA256', '/sha1', $AgentMailSigning.Certificate.Thumbprint, $Bundle) (Join-Path $Staging 'logs/sign-agentmail.log')
+    $signature = Get-AuthenticodeSignature -LiteralPath $Bundle
+    if ($null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Thumbprint -cne $AgentMailSigning.Certificate.Thumbprint) {
+        throw 'The Agent Mail sideload bundle signature does not match the selected local certificate.'
+    }
+}
+
 function Complete-ReleaseOutputs {
     param([object]$Plan, [string]$Staging, [bool]$MoveSymbols)
 
@@ -884,7 +1095,7 @@ function Remove-ReleaseStaging {
 }
 
 function Invoke-ReleaseBuild {
-    param([object]$Plan, [object]$Tools, [object]$Signing, [object]$StoreCertificate)
+    param([object]$Plan, [object]$Tools, [object]$Signing, [object]$StoreCertificate, [object]$AgentMailSigning = $null)
 
     $null = New-Item -ItemType Directory -Path $Plan.OutputRoot -Force
     $lock = $null
@@ -923,8 +1134,14 @@ function Invoke-ReleaseBuild {
                 }
             }
             else { $storeHashes = $hashes }
-            $stage = 'Azure signing'
-            Sign-SideloadRelease $bundle $Plan $Tools $Signing $channelStage $channel.Name
+            if ($channel.Signing -eq 'Local') {
+                $stage = 'Agent Mail local signing'
+                Sign-AgentMailSideloadRelease $bundle $Plan $Tools $AgentMailSigning $channelStage $channel.Name
+            }
+            else {
+                $stage = 'Azure signing'
+                Sign-SideloadRelease $bundle $Plan $Tools $Signing $channelStage $channel.Name
+            }
             $signedHash = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash
             $folder = Join-Path $staging "ready/$($channel.Name)"
             $null = New-Item -ItemType Directory -Path $folder -Force
@@ -932,7 +1149,9 @@ function Invoke-ReleaseBuild {
             Copy-Item -LiteralPath $bundle -Destination $channelBundle
             if ((Get-FileHash -LiteralPath $channelBundle -Algorithm SHA256).Hash -cne $signedHash) { throw 'The final bundle differs from its verified signed package.' }
             Copy-ReleaseDependencies (Join-Path $staging 'sdk') (Join-Path $folder 'Dependencies')
-            New-SideloadAppInstaller $channelBundle $Plan $Signing.Distributions[$channel.Name] $channel.Name
+            if ($channel.AppInstaller) {
+                New-SideloadAppInstaller $channelBundle $Plan $Signing.Distributions[$channel.Name] $channel.Name
+            }
         }
         $stage = 'finalize outputs'
         if ((Get-FileHash -LiteralPath $Plan.ManifestPath -Algorithm SHA256).Hash -cne $Plan.ManifestHash) {
@@ -990,10 +1209,10 @@ function Invoke-ReleaseTranslation {
 }
 
 function Invoke-InteractiveRelease {
-    if ($NonInteractive -and -not $Store -and -not $Beta -and -not $Sideload) { throw 'Select at least one distribution.' }
+    if ($NonInteractive -and -not $Store -and -not $Beta -and -not $Sideload -and -not $AgentMailSideload) { throw 'Select at least one distribution.' }
     Invoke-ReleaseTranslation
     $selection = if ($NonInteractive) {
-        [pscustomobject]@{ Store = [bool]$Store; Beta = [bool]$Beta; Sideload = [bool]$Sideload; Architectures = $Architectures }
+        [pscustomobject]@{ Store = [bool]$Store; Beta = [bool]$Beta; Sideload = [bool]$Sideload; AgentMailSideload = [bool]$AgentMailSideload; Architectures = $Architectures }
     } else { Read-ReleaseSelection }
     if ($null -eq $selection) { Write-Host 'No channels selected. Nothing to build.'; return }
     $plan = New-ReleasePlan $selection
@@ -1001,13 +1220,17 @@ function Invoke-InteractiveRelease {
     if ($selection.Beta -and -not (Test-Path -LiteralPath (Join-Path $plan.BetaAssetsPath 'Assets/Wino_Icon.ico') -PathType Leaf)) {
         throw "Supply beta artwork under $($plan.BetaAssetsPath) before building. See scripts/release/Assets/Beta/README.md."
     }
-    Write-Host "Version: $($plan.Version) | Store: $($selection.Store) | Beta: $($selection.Beta) | Stable sideload: $($selection.Sideload) | Architectures: $($selection.Architectures -join ', ')"
+    if ($selection.AgentMailSideload -and -not (Test-Path -LiteralPath (Join-Path $plan.AgentMailAssetsPath 'Assets/Wino_Icon.ico') -PathType Leaf)) {
+        throw "Supply Agent Mail artwork under $($plan.AgentMailAssetsPath) before building."
+    }
+    Write-Host "Version: $($plan.Version) | Store: $($selection.Store) | Beta: $($selection.Beta) | Stable sideload: $($selection.Sideload) | Agent Mail sideload: $($selection.AgentMailSideload) | Architectures: $($selection.Architectures -join ', ')"
     $plan.Destinations | ForEach-Object { Write-Host "Output: $_" }
     $tools = Get-ReleaseTools $selection
     $storeCertificate = if ($selection.Store) { Get-StoreSigningCertificate $plan $StoreTestCertificateThumbprint } else { $null }
     $signing = if ($selection.Beta -or $selection.Sideload) { Get-ReleaseSigningConfiguration -IncludeBeta:$selection.Beta -IncludeSideload:$selection.Sideload } else { $null }
-    $symbolsPath = Invoke-ReleaseBuild $plan $tools $signing $storeCertificate
-    if (-not $NonInteractive -and -not [string]::IsNullOrWhiteSpace([string]$symbolsPath)) {
+    $agentMailSigning = if ($selection.AgentMailSideload) { Get-AgentMailSideloadConfiguration $plan $AgentMailPublisher $AgentMailCertificateThumbprint } else { $null }
+    $symbolsPath = Invoke-ReleaseBuild $plan $tools $signing $storeCertificate $agentMailSigning
+    if (-not $NonInteractive -and ($selection.Store -or $selection.Beta -or $selection.Sideload) -and -not [string]::IsNullOrWhiteSpace([string]$symbolsPath)) {
         $upload = Read-ReleaseChoice "Upload symbols for $($plan.Version) now? (yes/no)" @{ yes = $true; y = $true; no = $false; n = $false }
         if ($upload) {
             & (Join-Path $PSScriptRoot 'upload-sentry-symbols.ps1') -Version $plan.Version -SymbolsPath $symbolsPath

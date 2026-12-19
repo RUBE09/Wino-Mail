@@ -24,10 +24,15 @@ public static class SettingsPageAvailability
     /// </summary>
     public static bool IsAvailable(WinoPage page, IPlatformCapabilities capabilities) => page switch
     {
+        WinoPage.WinoAccountManagementPage => capabilities.WinoOnlineServices,
+        WinoPage.WinoIntelligencePage => capabilities.WinoOnlineServices,
+        WinoPage.WinoIntelligenceManagementPage => capabilities.WinoOnlineServices,
+        WinoPage.IntelligenceCoveragePage => capabilities.WinoOnlineServices,
+        WinoPage.RemoteContentRulesPage => capabilities.WinoOnlineServices,
+        WinoPage.VoiceBrainPage => capabilities.WinoOnlineServices && capabilities.VoiceControl,
         WinoPage.CompanionSettingsPage => capabilities.Tray,
         WinoPage.WidgetsLiveTilesSettingsPage => capabilities.WidgetsAndLiveTiles,
         WinoPage.VoiceControlSettingsPage => capabilities.VoiceControl,
-        WinoPage.VoiceBrainPage => capabilities.VoiceControl,
         WinoPage.KeyboardShortcutsPage => capabilities.KeyboardShortcuts,
         WinoPage.BackupRestorePage => capabilities.FileBackup,
         WinoPage.AppLockPage => capabilities.AppLock,

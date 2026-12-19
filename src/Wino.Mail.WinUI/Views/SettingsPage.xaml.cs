@@ -48,6 +48,7 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
     }
 
     private IWinoAccountIntelligenceSnapshotService EntitlementService { get; }
+    private IPlatformCapabilities PlatformCapabilities { get; } = WinoApplication.Current.Services.GetRequiredService<IPlatformCapabilities>();
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -61,6 +62,11 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
         var initialPage = activationContext?.TargetPage
                           ?? e.Parameter as WinoPage?
                           ?? WinoPage.SettingOptionsPage;
+        if (!SettingsPageAvailability.IsAvailable(initialPage, PlatformCapabilities))
+        {
+            NavigateToRootPage(WinoPage.SettingOptionsPage, activationContext?.PageParameter);
+            return;
+        }
         await EntitlementService.GetEntitlementAsync();
         if (IsIntelligenceSubPage(initialPage) && !EntitlementService.CurrentEntitlement.CanAccessSurfaces)
             initialPage = WinoPage.WinoIntelligencePage;
@@ -214,6 +220,12 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
 
     public void Receive(SettingsRootNavigationRequested message)
     {
+        if (!SettingsPageAvailability.IsAvailable(message.PageType, PlatformCapabilities))
+        {
+            NavigateDirectlyToRootPage(WinoPage.SettingOptionsPage);
+            return;
+        }
+
         if (IsIntelligenceSubPage(message.PageType) && !EntitlementService.CurrentEntitlement.CanAccessSurfaces)
         {
             NavigateDirectlyToRootPage(WinoPage.WinoIntelligencePage);
@@ -308,6 +320,12 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
 
     private void NavigateBreadcrumb(BreadcrumbNavigationRequested message)
     {
+        if (!SettingsPageAvailability.IsAvailable(message.PageType, PlatformCapabilities))
+        {
+            NavigateDirectlyToRootPage(WinoPage.SettingOptionsPage);
+            return;
+        }
+
         if (IsIntelligenceSubPage(message.PageType) && !EntitlementService.CurrentEntitlement.CanAccessSurfaces)
         {
             NavigateDirectlyToRootPage(WinoPage.WinoIntelligencePage);
@@ -324,6 +342,13 @@ public sealed partial class SettingsPage : SettingsPageAbstract,
 
     private void NavigateToRootPage(WinoPage targetPage, object? pageParameter = null)
     {
+        if (!SettingsPageAvailability.IsAvailable(targetPage, PlatformCapabilities))
+        {
+            NavigateToSettingsHome();
+            UpdateWindowTitle();
+            return;
+        }
+
         if (IsIntelligenceSubPage(targetPage) && !EntitlementService.CurrentEntitlement.CanAccessSurfaces)
         {
             NavigateDirectlyToRootPage(WinoPage.WinoIntelligencePage);

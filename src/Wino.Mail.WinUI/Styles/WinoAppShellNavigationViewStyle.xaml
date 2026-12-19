@@ -160,7 +160,7 @@
                                         Grid.Column="4"
                                         Margin="{ThemeResource TopNavigationViewOverflowButtonMargin}"
                                         AutomationProperties.AutomationId="TopNavOverflowButton"
-                                        Content="More"
+                                        Content="更多"
                                         Style="{StaticResource NavigationViewOverflowButtonStyleWhenPaneOnTop}"
                                         Visibility="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.OverflowButtonVisibility}">
                                         <Button.Flyout>

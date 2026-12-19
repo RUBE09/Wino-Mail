@@ -8,6 +8,7 @@ using Windows.Services.Store;
 using Wino.Core.Domain;
 using Wino.Core.Domain.Interfaces;
 using Wino.Core.Domain.Models.Accounts;
+using Wino.NotificationHost.Contracts;
 using Wino.Platform.Windows;
 using Wino.Platform.Windows.Interfaces;
 using Wino.Platform.Windows.Models;
@@ -228,6 +229,9 @@ public sealed class MicrosoftStoreService : IMicrosoftStoreService
 
     public async Task PromptRatingDialogAsync()
     {
+        if (ReleaseIdentity.Current.IsAgentMail)
+            return;
+
         // Annoying.
         if (Debugger.IsAttached) return;
 
@@ -252,7 +256,7 @@ public sealed class MicrosoftStoreService : IMicrosoftStoreService
             {
                 // The Store's in-app review fails natively (access violation in Windows.ApplicationModel.Store.dll)
                 // for a package the Store did not install, which no catch can handle, so those packages open the Store page.
-                if (_nativeAppService.Distribution is WindowsAppDistribution.Sideload or WindowsAppDistribution.Beta)
+                if (_nativeAppService.Distribution is WindowsAppDistribution.Sideload or WindowsAppDistribution.Beta or WindowsAppDistribution.AgentMailSideload)
                 {
                     await _nativeAppService.LaunchUriAsync(new Uri(StoreReviewUri));
                     return;
@@ -332,6 +336,7 @@ public sealed class MicrosoftStoreService : IMicrosoftStoreService
                     return HasAvailableUpdate;
                 case WindowsAppDistribution.Beta:
                 case WindowsAppDistribution.Debug:
+                case WindowsAppDistribution.AgentMailSideload:
                     return false;
             }
 

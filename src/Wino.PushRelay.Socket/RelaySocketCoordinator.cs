@@ -70,7 +70,8 @@ public sealed class RelaySocketCoordinator : IRelaySocketCoordinator
     public event EventHandler? Changed;
 
     private bool IsRelaySelected
-        => SettingAvailability.IsAvailable(PlatformSetting.SyncMethod, _capabilities) && _preferences.SyncMethod == SyncMethod.Relay;
+        => _capabilities.WinoOnlineServices && SettingAvailability.IsAvailable(PlatformSetting.SyncMethod, _capabilities)
+            && _preferences.SyncMethod == SyncMethod.Relay;
 
     public Task StartAsync(CancellationToken cancellationToken = default)
     {

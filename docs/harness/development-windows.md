@@ -129,18 +129,19 @@ winapp run src/Wino.Mail.WinUI/Wino.Mail.WinUI.csproj --arch x64 --no-build --de
 
 ### Debug package identity
 
-Debug builds install as their own package, `WinoMail.Debug` (publisher `CN=51FBDAF3-E212-4149-89A2-A2636B3BC911`), so they
+Debug builds install as their own package, `AgentWork.AgentMail.Debug` (publisher `CN=AgentWork`), so they
 run beside the Microsoft Store, Beta and Sideload installations without replacing them.
 Before manifest and PRI generation, `WinoGenerateDebugManifest` applies `src/Wino.Mail.WinUI/release-profile.Debug.json` to
 `Package.appxmanifest` through `scripts/release/windows/WinoPackageProfile.ps1`, the same rewrite the release packager uses.
-The profile sets the display names (Wino Mail (Debug), Wino Calendar (Debug), Wino People (Debug), Wino To Do (Debug)) and
-its own notification, session-start and widget COM class IDs, and is packaged as `release-profile.json`.
+The profile sets the display names (Agent Mail, Agent Mail Calendar, Agent Mail People, Agent Mail To Do), the
+`AgentMailStartupId` startup task ID, and its own notification, session-start and widget COM class IDs, and is packaged as `release-profile.json`.
+It also replaces the `mailto`, `webcal` and `webcals` protocol names with `agentmail-mailto`, `agentmail-webcal` and `agentmail-webcals`.
+The `wino` and `google.pw.oauth2` schemes stay unchanged because they are the Wino Account callback and Google OAuth redirect contracts.
 `WinoUseDebugArtwork` packages the plum (#6D214F) artwork from `scripts/development/windows/DebugAssets` in place of the stable branding files.
 After the stable artwork changes, regenerate it with `python scripts/development/windows/generate-debug-artwork.py` (requires Pillow).
 
 The Debug package has its own LocalState, so it starts without accounts and never migrates publisher data.
-It does not check for Store updates. Shared protocols (`wino:`, `mailto:`, `google.pw.oauth2:`) and file types are
-registered by every installed Wino package, so Windows may ask which app opens a sign-in redirect.
+It does not check for Store updates. The remaining shared protocols and file types are registered by every installed Wino package, so Windows may ask which app opens a sign-in redirect.
 To build Debug under the Store identity, for example to test Store add-ons, pass `-p:WinoDebugIdentity=false`;
 that build replaces a Store installation, so only use it on a machine without one.
 
@@ -175,7 +176,7 @@ Changed inputs still use the normal SDK build. The helper does not replace any S
 Before deployment, inspect the installed package:
 
 ```powershell
-Get-AppxPackage -Name WinoMail.Debug | Select-Object Name, Publisher, IsDevelopmentMode, InstallLocation
+Get-AppxPackage -Name AgentWork.AgentMail.Debug | Select-Object Name, Publisher, IsDevelopmentMode, InstallLocation
 ```
 
 The publisher must match `release-profile.Debug.json`. An existing installation must permit development deployment.
@@ -248,10 +249,10 @@ For managed debugging on the host, select **Debug Wino Mail (packaged, x64)**.
 Before deployment, inspect the guest installation:
 
 ```powershell
-winapp target exec sandbox --json -- powershell.exe -NoProfile -Command "Get-AppxPackage -Name WinoMail.Debug | Select-Object Name,Publisher,IsDevelopmentMode,InstallLocation | ConvertTo-Json"
+winapp target exec sandbox --json -- powershell.exe -NoProfile -Command "Get-AppxPackage -Name AgentWork.AgentMail.Debug | Select-Object Name,Publisher,IsDevelopmentMode,InstallLocation | ConvertTo-Json"
 ```
 
-If installed, its publisher must match `CN=51FBDAF3-E212-4149-89A2-A2636B3BC911` and `IsDevelopmentMode` must be true.
+If installed, its publisher must match `CN=AgentWork` and `IsDevelopmentMode` must be true.
 Stop on a mismatch or a signed non-development installation. Close the guest Debug app and its tray process before redeployment.
 
 Build, deploy, and activate the checked-in package in Sandbox:

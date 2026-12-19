@@ -391,7 +391,7 @@
                     Foreground="{ThemeResource InfoBarWarningSeverityIconBackground}"
                     HorizontalTextAlignment="Center"
                     TextWrapping="WrapWholeWords">
-                    <Run Text="Account credentials can not be verified." /><LineBreak /><Run Text="Click here to fix it." />
+                    <Run Text="账户凭据无法验证。" /><LineBreak /><Run Text="点击此处修复。" />
                 </TextBlock>
             </coreControls:WinoNavigationViewItem.Content>
         </coreControls:WinoNavigationViewItem>
@@ -406,7 +406,7 @@
                     Foreground="{ThemeResource InfoBarWarningSeverityIconBackground}"
                     HorizontalTextAlignment="Center"
                     TextWrapping="WrapWholeWords">
-                    <Run Text="Account is missing system folder configuration." /><LineBreak /><LineBreak /><Run Text="Click here to fix it." />
+                    <Run Text="账户缺少系统文件夹配置。" /><LineBreak /><LineBreak /><Run Text="点击此处修复。" />
                 </TextBlock>
             </coreControls:WinoNavigationViewItem.Content>
         </coreControls:WinoNavigationViewItem>

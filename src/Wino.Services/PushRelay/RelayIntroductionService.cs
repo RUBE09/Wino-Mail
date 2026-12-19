@@ -41,10 +41,17 @@ public sealed class RelayIntroductionService : IRelayIntroductionService
     private bool HasChoice => SettingAvailability.IsAvailable(PlatformSetting.SyncMethod, _capabilities);
 
     public bool IsPolicyAcceptanceRequired
-        => HasChoice && _configuration.Get(PushRelayDefaults.PolicyAcceptedVersionConfigurationKey, 0) < PushRelayDefaults.PolicyVersion;
+        => _capabilities.WinoOnlineServices && HasChoice && _configuration.Get(PushRelayDefaults.PolicyAcceptedVersionConfigurationKey, 0) < PushRelayDefaults.PolicyVersion;
 
     public async Task<bool> IsIntroductionPendingAsync(CancellationToken cancellationToken = default)
     {
+        if (!_capabilities.WinoOnlineServices)
+        {
+            if (_preferences.SyncMethod != SyncMethod.Timer)
+                _preferences.SyncMethod = SyncMethod.Timer;
+            return false;
+        }
+
         if (!HasChoice)
         {
             // Mobile: relay only, the store policy covers it. Record the version so a later desktop restore never re-prompts.
@@ -95,6 +102,9 @@ public sealed class RelayIntroductionService : IRelayIntroductionService
 
     public async Task CompleteWithRelayAsync(CancellationToken cancellationToken = default)
     {
+        if (!_capabilities.WinoOnlineServices)
+            return;
+
         AcceptPolicy();
         _configuration.Set(PushRelayDefaults.IntroductionPendingConfigurationKey, false);
         if (_preferences.SyncMethod != SyncMethod.Relay)

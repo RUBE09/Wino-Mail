@@ -856,7 +856,7 @@
                         Grid.Row="2"
                         Margin="0,4,0,0"
                         Style="{StaticResource ComposeFieldLabelStyle}"
-                        Text="Cc: "
+                        Text="抄送："
                         Visibility="{x:Bind ViewModel.IsCCBCCVisible, Mode=OneWay}" />
 
                     <coreControls:RecipientTokenBox
@@ -866,7 +866,7 @@
                         VerticalAlignment="Center"
                         AllowDrop="True"
                         AutomationProperties.AutomationId="CCBox"
-                        AutomationProperties.Name="Cc"
+                        AutomationProperties.Name="抄送"
                         CanDragItems="True"
                         DragItemsCompleted="RecipientDragItemsCompleted"
                         DragItemsStarting="RecipientDragItemsStarting"
@@ -895,7 +895,7 @@
                         x:Name="BccTextBlock"
                         Grid.Row="3"
                         Style="{StaticResource ComposeFieldLabelStyle}"
-                        Text="Bcc: "
+                        Text="密送："
                         Visibility="{x:Bind ViewModel.IsCCBCCVisible, Mode=OneWay}" />
 
                     <coreControls:RecipientTokenBox
@@ -905,7 +905,7 @@
                         VerticalAlignment="Center"
                         AllowDrop="True"
                         AutomationProperties.AutomationId="BccBox"
-                        AutomationProperties.Name="Bcc"
+                        AutomationProperties.Name="密送"
                         CanDragItems="True"
                         DragItemsCompleted="RecipientDragItemsCompleted"
                         DragItemsStarting="RecipientDragItemsStarting"

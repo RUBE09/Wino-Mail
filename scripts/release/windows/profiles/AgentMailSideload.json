@@ -1,0 +1,33 @@
+{
+  "Distribution": "AgentMailSideload",
+  "PackageName": "AgentWork.AgentMail",
+  "Publisher": "CN=AgentWork",
+  "PublisherDisplayName": "AgentWork",
+  "DisplayNames": {
+    "Mail": "Agent Mail",
+    "Calendar": "Agent Mail Calendar",
+    "People": "Agent Mail People",
+    "Tasks": "Agent Mail To Do"
+  },
+  "NotificationActivatorIds": {
+    "Mail": "a7e4c2d1-3b58-4f96-8c2a-1d9e5f7b3c40",
+    "Calendar": "b8f5d3e2-4c69-4a07-9d3b-2e0f6a8c4d51",
+    "People": "c9a6e4f3-5d7a-4b18-ae4c-3f1a7b9d5e62",
+    "Tasks": "dab7f504-6e8b-4c29-bf5d-4a2b8c0e6f73"
+  },
+  "StartupTaskActivatorId": "ebc80615-7f9c-4d3a-c06e-5b3c9d1f7084",
+  "WidgetProviderId": "fcd91726-8aad-4e4b-d17f-6c4dae208195",
+  "StartupTaskId": "AgentMailSideloadStartupId",
+  "RemoveProtocolNames": [
+    "wino"
+  ],
+  "ProtocolNames": {
+    "mailto": "agentmail-mailto",
+    "webcal": "agentmail-webcal",
+    "webcals": "agentmail-webcals"
+  },
+  "ProtocolDisplayNames": {
+    "webcal": "Agent Mail Calendar Protocol",
+    "webcals": "Agent Mail Calendar Protocol (Secure)"
+  }
+}

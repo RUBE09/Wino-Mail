@@ -10,7 +10,7 @@
     xmlns:personalization="using:Wino.Core.Domain.Models.Personalization"
     xmlns:viewsAbstract="using:Wino.Mail.WinUI.Views.Abstract"
     xmlns:winuiHelpers="using:Wino.Mail.WinUI.Helpers"
-    Title="Personalization">
+    Title="个性化">
 
     <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
         <controls:SettingsExpander

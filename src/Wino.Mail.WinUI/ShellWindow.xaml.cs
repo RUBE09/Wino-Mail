@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -66,6 +67,7 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
     private WindowsShellPreferences ShellPreferences { get; } = WinoApplication.Current.Services.GetService<WindowsShellPreferences>() ?? throw new Exception("WindowsShellPreferences not registered in DI container.");
     public INavigationService NavigationService { get; } = WinoApplication.Current.Services.GetService<INavigationService>() ?? throw new Exception("NavigationService not registered in DI container.");
     private IMailDialogService MailDialogService { get; } = WinoApplication.Current.Services.GetRequiredService<IMailDialogService>();
+    private IWinoDialogService WinoDialogService { get; } = WinoApplication.Current.Services.GetRequiredService<IWinoDialogService>();
     private IWinoAccountProfileService WinoAccountProfileService { get; } = WinoApplication.Current.Services.GetRequiredService<IWinoAccountProfileService>();
     private IWinoAccountIntelligenceSnapshotService EntitlementService { get; } = WinoApplication.Current.Services.GetRequiredService<IWinoAccountIntelligenceSnapshotService>();
     private ILocalIntelligenceService LocalIntelligenceService { get; } = WinoApplication.Current.Services.GetRequiredService<ILocalIntelligenceService>();
@@ -84,13 +86,16 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
     private ITitleBarSearchHost? _activeTitleBarSearchHost;
     private IShellMenuProvider? _activeSynchronizationProvider;
     private float? _shellTitleOpacity;
-    private const double ShellTitleSynchronizationButtonInset = 40;
+    private const double ShellTitleSynchronizationButtonGap = 6;
     private bool _isBackButtonVisibilityReady;
     private bool _isSynchronizingTitleBarSearch;
     private bool _hasDailyBriefingAccess;
     private ISearchHistoryService SearchHistoryService { get; } = WinoApplication.Current.Services.GetRequiredService<ISearchHistoryService>();
     private bool _isPreparedForClose;
     private bool _isCloseRequestInProgress;
+    private static readonly TimeSpan AgentAutomationInterval = TimeSpan.FromMinutes(5);
+    private readonly DispatcherQueueTimer _agentAutomationTimer;
+    private bool _isAgentAutomationRunInProgress;
     private readonly Microsoft.UI.Xaml.Input.PointerEventHandler _pointerPressedHandler;
 
     public ShellWindow(IAppLockService appLockService)
@@ -106,6 +111,11 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
         GetRootContent().RequestedTheme = configuration.Get(UnderlyingThemeService.SelectedAppThemeKey, ApplicationElementTheme.Default).ToWindowsElementTheme();
 
         _pointerPressedHandler = OnPointerPressed;
+        _agentAutomationTimer = DispatcherQueue.CreateTimer();
+        _agentAutomationTimer.Interval = AgentAutomationInterval;
+        _agentAutomationTimer.IsRepeating = true;
+        _agentAutomationTimer.Tick += AgentAutomationTimerTick;
+        _agentAutomationTimer.Start();
         RegisterRecipients();
         StatePersistanceService.StatePropertyChanged += StatePersistenceServiceChanged;
         PreferencesService.PreferenceChanged += PreferencesServiceChanged;
@@ -121,16 +131,20 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
         UpdateWinoAccountButtonVisibility();
         ApplyTitleBarSearchHost();
         ApplyShellSynchronizationProvider();
+        RefreshAgentAutomationButtonVisibility();
 
         if (_isAppLocked)
             ShowAppLock();
 
-        _ = RefreshDailyBriefingStateAsync();
-        _ = RefreshWhatsNewButtonAsync();
-        if (!_isAppLocked)
+        if (!IsAgentMail)
+        {
+            _ = RefreshDailyBriefingStateAsync();
+            _ = RefreshWhatsNewButtonAsync();
+            _ = EntitlementService.RefreshEntitlementAsync();
+        }
+        if (!IsAgentMail && !_isAppLocked)
             _ = ShowRelayIntroductionTipIfPendingAsync();
         AttachRelayFallbackIndicator();
-        _ = EntitlementService.RefreshEntitlementAsync();
 
         // Handle window closing event for terminate vs background/tray behavior.
         Closed += OnWindowClosed;
@@ -298,6 +312,7 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
 
         UpdateShellTitles();
         RefreshBackButtonVisibility();
+        RefreshAgentAutomationButtonVisibility();
 
         if (ShellTitleBar.IsLoaded)
             ShellTitleBar.RecomputeDragRegions();
@@ -852,6 +867,7 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
         if (propertyName == nameof(IStatePersistanceService.ApplicationMode))
         {
             SidePaneHost.Close();
+            RefreshAgentAutomationButtonVisibility();
 
             var applicationMode = StatePersistanceService.ApplicationMode;
 
@@ -1044,10 +1060,28 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
             : $"{StatePersistanceService.AppModeTitle} - {StatePersistanceService.CoreWindowTitle}";
     }
 
+    private static bool IsAgentMail
+        => Wino.NotificationHost.Contracts.ReleaseIdentity.Current.IsAgentMail;
+
     private void UpdateWinoAccountButtonVisibility()
-        => WinoAccountButton.Visibility = PreferencesService.IsWinoAccountButtonHidden
+        => WinoAccountButton.Visibility = IsAgentMail || PreferencesService.IsWinoAccountButtonHidden
             ? Visibility.Collapsed
             : Visibility.Visible;
+
+    private void RefreshAgentAutomationButtonVisibility()
+    {
+        var isMailMode = StatePersistanceService.ApplicationMode == WinoApplicationMode.Mail;
+        var visibility = IsAgentMail && isMailMode && !_isAppLocked
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        AgentAutomationButton.Visibility = visibility;
+    }
+
+    private async void AgentAutomationButtonClicked(object sender, RoutedEventArgs e)
+    {
+        await WinoDialogService.ShowAutomationWorkbenchDialogAsync();
+    }
 
     public void PrepareForClose()
     {
@@ -1222,14 +1256,14 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
     }
 
     /// <summary>
-    /// The title sits after the synchronization button's 36px footprint (plus its -2 overhang
-    /// and spacing), so modes without synchronization, such as Settings, pull it back to the edge.
-    /// Moving the title shifts the search box, and the TitleBar only recomputes its passthrough
-    /// rects on resize, so they are refreshed here after the new layout is in place.
+    /// The synchronization button shares the horizontal title layout with the title, so only the
+    /// gap after it is reserved while it is shown. Moving the title shifts the search box, and the
+    /// TitleBar only recomputes its passthrough rects on resize, so they are refreshed here after
+    /// the new layout is in place.
     /// </summary>
     private void SetShellTitleReservesSynchronizationButton(bool reserve)
     {
-        var margin = new Thickness(reserve ? ShellTitleSynchronizationButtonInset : 0, 0, 0, 0);
+        var margin = new Thickness(reserve ? ShellTitleSynchronizationButtonGap : 0, 0, 0, 0);
 
         if (ShellTitleHost.Margin == margin)
             return;
@@ -1291,8 +1325,35 @@ public sealed partial class ShellWindow : WindowEx, IWinoShellWindow,
         }
     }
 
+    private async void AgentAutomationTimerTick(DispatcherQueueTimer sender, object args)
+    {
+        if (_isAppLocked || !IsAgentMail || StatePersistanceService.ApplicationMode != WinoApplicationMode.Mail)
+            return;
+
+        if (_isAgentAutomationRunInProgress)
+            return;
+
+        _isAgentAutomationRunInProgress = true;
+
+        try
+        {
+            await new Wino.Mail.WinUI.Services.AgentAutomation().RunSavedRuleAsync();
+        }
+        catch (Exception)
+        {
+            Serilog.Log.Error("Agent Mail automatic task run failed.");
+        }
+        finally
+        {
+            _isAgentAutomationRunInProgress = false;
+        }
+    }
+
     private void OnWindowClosed(object sender, WindowEventArgs e)
     {
+        _agentAutomationTimer.Stop();
+        _agentAutomationTimer.Tick -= AgentAutomationTimerTick;
+
         // The lock session ends with the main window, also when it closes to the tray; the next one asks again.
         AppLockService.LockSession();
 

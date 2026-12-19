@@ -10,6 +10,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:release="using:Wino.NotificationHost.Contracts"
     xmlns:viewsAbstract="using:Wino.Mail.WinUI.Views.Abstract"
+    xmlns:winuiHelpers="using:Wino.Mail.WinUI.Helpers"
     mc:Ignorable="d">
 
     <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
@@ -23,7 +24,7 @@
             Height="128"
             Margin="0,0,0,12"
             HorizontalAlignment="Center"
-            Source="ms-appx:///Assets/WinoLogo.png"
+            Source="ms-appx:///Assets/AppEntries/MailAssets/Square150x150Logo.png"
             Stretch="Uniform" />
         <TextBlock
             Margin="0,6,0,4"
@@ -42,7 +43,8 @@
             Command="{x:Bind ViewModel.OpenWhatsNewCommand}"
             Description="{x:Bind domain:Translator.SettingsWhatsNew_Description}"
             Header="{x:Bind domain:Translator.SettingsWhatsNew_Title}"
-            IsClickEnabled="True">
+            IsClickEnabled="True"
+            Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(release:ReleaseIdentity.Current.IsAgentMail), Mode=OneTime}">
             <controls:SettingsCard.HeaderIcon>
                 <coreControls:WinoFontIcon
                     HorizontalAlignment="Center"
@@ -57,7 +59,8 @@
             CommandParameter="{x:Bind ViewModel.WebsiteUrl}"
             Description="{x:Bind domain:Translator.SettingsWebsite_Description}"
             Header="{x:Bind domain:Translator.SettingsWebsite_Title}"
-            IsClickEnabled="True">
+            IsClickEnabled="True"
+            Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(release:ReleaseIdentity.Current.IsAgentMail), Mode=OneTime}">
             <controls:SettingsCard.HeaderIcon>
                 <coreControls:WinoFontIcon
                     HorizontalAlignment="Center"
@@ -78,7 +81,8 @@
             CommandParameter="{x:Bind ViewModel.GitHubUrl}"
             Description="{x:Bind domain:Translator.SettingsAboutGithub_Description}"
             Header="{x:Bind domain:Translator.SettingsAboutGithub_Title}"
-            IsClickEnabled="True">
+            IsClickEnabled="True"
+            Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(release:ReleaseIdentity.Current.IsAgentMail), Mode=OneTime}">
             <controls:SettingsCard.HeaderIcon>
                 <coreControls:WinoFontIcon
                     HorizontalAlignment="Center"
@@ -99,7 +103,8 @@
             CommandParameter="{x:Bind ViewModel.DiscordChannelUrl}"
             Description="{x:Bind domain:Translator.SettingsDiscord_Description}"
             Header="{x:Bind domain:Translator.SettingsDiscord_Title}"
-            IsClickEnabled="True">
+            IsClickEnabled="True"
+            Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(release:ReleaseIdentity.Current.IsAgentMail), Mode=OneTime}">
             <controls:SettingsCard.HeaderIcon>
                 <coreControls:WinoFontIcon
                     HorizontalAlignment="Center"
@@ -120,7 +125,8 @@
             CommandParameter="Store"
             Description="{x:Bind domain:Translator.SettingsStore_Description}"
             Header="{x:Bind domain:Translator.SettingsStore_Title}"
-            IsClickEnabled="True">
+            IsClickEnabled="True"
+            Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(release:ReleaseIdentity.Current.IsAgentMail), Mode=OneTime}">
             <controls:SettingsCard.HeaderIcon>
                 <coreControls:WinoFontIcon
                     HorizontalAlignment="Center"
@@ -141,7 +147,8 @@
             CommandParameter="{x:Bind ViewModel.PaypalUrl}"
             Description="{x:Bind domain:Translator.SettingsPaypal_Description}"
             Header="{x:Bind domain:Translator.SettingsPaypal_Title}"
-            IsClickEnabled="True">
+            IsClickEnabled="True"
+            Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(release:ReleaseIdentity.Current.IsAgentMail), Mode=OneTime}">
             <controls:SettingsCard.HeaderIcon>
                 <coreControls:WinoFontIcon Icon="PayPal" />
             </controls:SettingsCard.HeaderIcon>
@@ -159,7 +166,8 @@
             CommandParameter="{x:Bind ViewModel.PrivacyPolicyUrl}"
             Description="{x:Bind domain:Translator.SettingsPrivacyPolicy_Description}"
             Header="{x:Bind domain:Translator.SettingsPrivacyPolicy_Title}"
-            IsClickEnabled="True">
+            IsClickEnabled="True"
+            Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(release:ReleaseIdentity.Current.IsAgentMail), Mode=OneTime}">
             <controls:SettingsCard.HeaderIcon>
                 <coreControls:WinoFontIcon
                     HorizontalAlignment="Center"
@@ -194,11 +202,13 @@
                         <Button
                             AutomationProperties.AutomationId="AboutPageButton"
                             Command="{x:Bind ViewModel.ShareWinoLogCommand}"
-                            Content="{x:Bind domain:Translator.Buttons_Share}" />
+                            Content="{x:Bind domain:Translator.Buttons_Share}"
+                            Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(release:ReleaseIdentity.Current.IsAgentMail), Mode=OneTime}" />
                         <Button
                             AutomationProperties.AutomationId="AboutPageButton2"
                             Command="{x:Bind ViewModel.UploadWinoLogsCommand}"
-                            Content="{x:Bind domain:Translator.Buttons_UploadLogs}" />
+                            Content="{x:Bind domain:Translator.Buttons_UploadLogs}"
+                            Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(release:ReleaseIdentity.Current.IsAgentMail), Mode=OneTime}" />
                         <ToggleSwitch AutomationProperties.AutomationId="AboutPageToggleSwitch" IsOn="{x:Bind ViewModel.PreferencesService.IsLoggingEnabled, Mode=TwoWay}" />
                     </StackPanel>
                 </controls:SettingsCard>
@@ -238,7 +248,7 @@
                 <ImageIcon
                     Width="24"
                     Height="24"
-                    Source="ms-appx:///Assets/WinoLogo.png" />
+                    Source="ms-appx:///Assets/AppEntries/MailAssets/Square150x150Logo.png" />
             </controls:SettingsCard.HeaderIcon>
             <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True">
                 <Run Text="{x:Bind domain:Translator.SettingsAboutVersion}" /><Run Text="{x:Bind ViewModel.VersionName}" />

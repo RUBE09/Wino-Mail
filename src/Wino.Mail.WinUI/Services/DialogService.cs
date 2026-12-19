@@ -763,6 +763,16 @@ public class DialogService : DialogServiceBase, IMailDialogService, IWinoDialogS
         await HandleDialogPresentationAsync(dialog);
     }
 
+    public async Task ShowAutomationWorkbenchDialogAsync()
+    {
+        var dialog = new AutomationWorkbenchDialog()
+        {
+            RequestedTheme = ThemeService.RootTheme.ToWindowsElementTheme()
+        };
+
+        await HandleDialogPresentationAsync(dialog);
+    }
+
     public async Task<bool> ShowIntelligenceConsentPolicyDialogAsync(Uri? policyUri, Func<Task<bool>> acceptAsync)
     {
         var dialog = new IntelligenceConsentPolicyDialog(policyUri, acceptAsync)

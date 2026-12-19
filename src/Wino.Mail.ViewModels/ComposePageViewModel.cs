@@ -773,8 +773,7 @@ public partial class ComposePageViewModel : MailBaseViewModel,
         // The local copy takes its sender from the MIME that was just written, so the list and
         // the message can never disagree about who the draft is from.
         CurrentMailDraftItem.FromName = CurrentMimeMessage.From.Mailboxes.FirstOrDefault()?.Name
-            ?? SelectedAlias.AliasSenderName
-            ?? ComposingAccount?.SenderName;
+            ?? SelectedAlias.ResolveSenderName(ComposingAccount?.SenderName);
         CurrentMailDraftItem.HasAttachments = CurrentMimeMessage.HasMailAttachments();
     }
 
@@ -1389,8 +1388,7 @@ public partial class ComposePageViewModel : MailBaseViewModel,
 
         CurrentMimeMessage.From.Clear();
 
-        // Primary aliases are stored with an empty sender name, which must fall back to the account's name too.
-        var senderName = string.IsNullOrWhiteSpace(SelectedAlias.AliasSenderName) ? ComposingAccount.SenderName : SelectedAlias.AliasSenderName;
+        var senderName = SelectedAlias.ResolveSenderName(ComposingAccount?.SenderName);
 
         CurrentMimeMessage.From.Add(new MailboxAddress(senderName, SelectedAlias.AliasAddress));
     }

@@ -52,7 +52,7 @@
                             <TextBlock
                                 HorizontalAlignment="Center"
                                 Foreground="{x:Bind winuiHelpers:XamlHelpers.GetSolidColorBrushFromHex(TextColorHex), Mode=OneTime}"
-                                Text="Preview" />
+                                Text="预览" />
                         </Border>
                     </DataTemplate>
                 </GridView.ItemTemplate>

@@ -1,19 +1,31 @@
 {
   "Distribution": "Debug",
-  "PackageName": "WinoMail.Debug",
-  "Publisher": "CN=51FBDAF3-E212-4149-89A2-A2636B3BC911",
+  "PackageName": "AgentWork.AgentMail.Debug",
+  "Publisher": "CN=AgentWork",
+  "PublisherDisplayName": "AgentWork",
   "DisplayNames": {
-    "Mail": "Wino Mail (Debug)",
-    "Calendar": "Wino Calendar (Debug)",
-    "People": "Wino People (Debug)",
-    "Tasks": "Wino To Do (Debug)"
+    "Mail": "Agent Mail",
+    "Calendar": "Agent Mail Calendar",
+    "People": "Agent Mail People",
+    "Tasks": "Agent Mail To Do"
   },
   "NotificationActivatorIds": {
-    "Mail": "db7c9526-ea72-493f-a264-386f15c6673a",
-    "Calendar": "3cf29dc6-9705-4f41-a3bb-9dc4bbdd0488",
-    "People": "c9feb1fb-2863-4930-ae34-afb496790bc6",
-    "Tasks": "652a5a75-0be6-4a0f-9d05-3768891ac4b0"
+    "Mail": "3f9a6c21-7b4d-4e8f-9a2b-5c7d9e1f3a4b",
+    "Calendar": "6b2d8e43-9c5f-4a1d-8b3c-6d8e0f2a4c5d",
+    "People": "9c4e1f65-2d7a-4b3e-a4c5-7e9f1a3b5c6d",
+    "Tasks": "c6f3a287-4e9b-4c5d-b6e7-8f0a2b4c6d7e"
   },
-  "StartupTaskActivatorId": "b6650c72-4c00-45d7-9cab-dca710c45a94",
-  "WidgetProviderId": "ceb422bc-36f2-404f-b7e4-0920bd7ecef9"
+  "StartupTaskActivatorId": "2a8c5e19-6f3b-4d7c-8e9f-1a2b3c4d5e6f",
+  "WidgetProviderId": "5d1f7b34-8a2c-4e6d-9f0a-2b3c4d5e6f70",
+  "StartupTaskId": "AgentMailStartupId",
+  "ProtocolNames": {
+    "mailto": "agentmail-mailto",
+    "webcal": "agentmail-webcal",
+    "webcals": "agentmail-webcals"
+  },
+  "ProtocolDisplayNames": {
+    "wino": "Agent Mail Protocol",
+    "webcal": "Agent Mail Calendar Protocol",
+    "webcals": "Agent Mail Calendar Protocol (Secure)"
+  }
 }

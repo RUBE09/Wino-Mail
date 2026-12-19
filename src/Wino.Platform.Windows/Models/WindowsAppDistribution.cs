@@ -5,5 +5,6 @@ public enum WindowsAppDistribution
     Store,
     Sideload,
     Beta,
-    Debug
+    Debug,
+    AgentMailSideload
 }

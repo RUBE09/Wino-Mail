@@ -6,6 +6,7 @@ using Windows.ApplicationModel.Activation;
 using Windows.Storage;
 using Wino.Core.Activation;
 using Wino.Core.Domain.Enums;
+using Wino.NotificationHost.Contracts;
 using WinRT;
 
 namespace Wino.Mail.WinUI.Activation;
@@ -107,6 +108,19 @@ internal static class SecondaryEntryBootstrapActivation
             activationArgs.Data is IProtocolActivatedEventArgs protocolArgs &&
             protocolArgs.Uri != null)
         {
+            var releaseIdentity = ReleaseIdentity.Current;
+            if (releaseIdentity.MatchesProtocolScheme(protocolArgs.Uri.Scheme, "webcal") ||
+                releaseIdentity.MatchesProtocolScheme(protocolArgs.Uri.Scheme, "webcals"))
+            {
+                pendingActivation = new PendingBootstrapActivation
+                {
+                    Kind = PendingBootstrapActivationKind.Protocol,
+                    Mode = WinoApplicationMode.Calendar,
+                    ProtocolUri = protocolArgs.Uri.AbsoluteUri
+                };
+                return true;
+            }
+
             return SecondaryEntryActivationContract.TryCreateProtocol(protocolArgs.Uri, out pendingActivation);
         }
 

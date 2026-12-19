@@ -1898,16 +1898,17 @@ public partial class App : WinoApplication,
             activationArgs.Data is IProtocolActivatedEventArgs protocolArgs)
         {
             var scheme = protocolArgs.Uri?.Scheme;
+            var releaseIdentity = ReleaseIdentity.Current;
 
-            if (string.Equals(scheme, "webcal", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(scheme, "webcals", StringComparison.OrdinalIgnoreCase))
+            if (releaseIdentity.MatchesProtocolScheme(scheme, "webcal") ||
+                releaseIdentity.MatchesProtocolScheme(scheme, "webcals"))
             {
                 mode = WinoApplicationMode.Calendar;
                 return true;
             }
 
-            if (string.Equals(scheme, "mailto", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(scheme, "google.pw.oauth2", StringComparison.OrdinalIgnoreCase) ||
+            if (releaseIdentity.MatchesProtocolScheme(scheme, "mailto") ||
+                releaseIdentity.MatchesProtocolScheme(scheme, "google.pw.oauth2") ||
                 WinoAccountExternalAuth.IsCallback(protocolArgs.Uri))
             {
                 mode = WinoApplicationMode.Mail;

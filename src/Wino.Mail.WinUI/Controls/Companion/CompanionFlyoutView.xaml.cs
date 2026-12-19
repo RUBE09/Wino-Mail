@@ -7,9 +7,11 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
+using Wino.Core.Domain;
 using Wino.Core.Domain.Enums;
 using Wino.Mail.ViewModels.Data;
 using Wino.Mail.WinUI.Services.Companion;
+using Wino.NotificationHost.Contracts;
 using WinRT;
 using CompanionEventItem = Wino.Mail.ViewModels.Companion.CompanionEventItem;
 
@@ -24,6 +26,14 @@ public sealed partial class CompanionFlyoutView : UserControl
     }
 
     public CompanionDashboardViewModel ViewModel { get; }
+
+    public string OpenAppLabel => ReleaseIdentity.Current.IsAgentMail
+        ? $"打开 {ReleaseIdentity.Current.MailDisplayName}"
+        : Translator.Companion_OpenWino;
+
+    public string OpenAppLockedLabel => ReleaseIdentity.Current.IsAgentMail
+        ? $"打开 {ReleaseIdentity.Current.MailDisplayName}"
+        : Translator.AppLock_OpenWino;
 
     internal event EventHandler? HideRequested;
 

@@ -25,6 +25,21 @@ The Partner Center `.msixupload` does not use this certificate.
 The command-line `-StoreTestCertificateThumbprint` value overrides this environment variable.
 The thumbprint is not a secret.
 
+## Windows Agent Mail sideload signing
+
+Agent Mail sideload (`-AgentMailSideload`) uses a local certificate from `Cert:\CurrentUser\My`; it needs none of the Azure signing variables or download-feed URLs.
+The certificate must have an accessible private key, a valid code-signing Enhanced Key Usage, and a subject matching the package publisher.
+The release script never creates or exports certificates.
+
+| Optional key | Default or value | Purpose and source |
+| --- | --- | --- |
+| `WINO_AGENTMAIL_PUBLISHER` | Profile publisher (`CN=AgentWork`) | Publisher subject for the Agent Mail package and certificate lookup. Must match the selected certificate subject. |
+| `WINO_AGENTMAIL_CERTIFICATE_THUMBPRINT` | Newest valid matching certificate | Local code-signing certificate in `Cert:\CurrentUser\My`. When only a thumbprint is supplied, its certificate subject becomes the package publisher. |
+
+The command-line `-AgentMailPublisher` and `-AgentMailCertificateThumbprint` values override these environment variables for one run.
+The thumbprint is not a secret.
+The Agent Mail package keeps its own identity, staging and output channel and does not affect upstream Store, Beta or stable sideload channels.
+
 ## Windows sideload signing (Beta and stable sideload)
 
 These seven variables are required when Beta or stable sideload is selected. Store-only releases need none of them.

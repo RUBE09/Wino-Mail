@@ -55,4 +55,7 @@ public interface IWinoDialogService
     /// <summary>Asks for the app lock PIN, or Windows Hello when it is turned on, before a sensitive step. Call on the UI thread.</summary>
     /// <returns>True only when the PIN or Windows Hello was verified.</returns>
     Task<bool> ShowAppLockVerificationDialogAsync();
+
+    /// <summary>Shows the Agent Mail automation workbench.</summary>
+    Task ShowAutomationWorkbenchDialogAsync();
 }

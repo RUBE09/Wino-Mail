@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
+using Wino.Authentication;
 using Wino.Core.Domain.Entities.Shared;
 using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Extensions;
@@ -24,7 +25,7 @@ internal sealed class GmailClientMessageHandler : DelegatingHandler
     public GmailClientMessageHandler(
         IGmailAuthenticator gmailAuthenticator,
         MailAccount mailAccount,
-        IReadOnlyCollection<ProviderFeature> requiredFeatures = null) : base(new HttpClientHandler())
+        IReadOnlyCollection<ProviderFeature> requiredFeatures = null) : base(SystemHttpProxy.CreateHandler())
     {
         _gmailAuthenticator = gmailAuthenticator;
         _mailAccount = mailAccount;

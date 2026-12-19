@@ -26,7 +26,8 @@ internal static class SessionStartActivation
     public const string LaunchArgument = "--wino-session-start";
 
     private const string TaskName = "WinoSessionConnected";
-    private const string StartupTaskId = "WinoStartupId";
+
+    private static string StartupTaskId => Wino.NotificationHost.Contracts.ReleaseIdentity.Current.StartupTaskId;
 
     /// <summary>True when Windows launched this process for the session-start background task.</summary>
     public static bool IsCurrentProcess { get; } = Matches(Environment.GetCommandLineArgs().Skip(1));

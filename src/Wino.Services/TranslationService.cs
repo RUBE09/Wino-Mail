@@ -155,8 +155,8 @@ public class TranslationService : ITranslationService
     private static List<AppLanguageModel> CreateAvailableLanguages()
         =>
         [
-            new AppLanguageModel(AppLanguage.Chinese, "Chinese (Simplified)", "zh-CN"),
-            new AppLanguageModel(AppLanguage.ChineseTraditional, "Chinese (Traditional)", "zh-TW"),
+            new AppLanguageModel(AppLanguage.Chinese, "简体中文", "zh-CN"),
+            new AppLanguageModel(AppLanguage.ChineseTraditional, "繁體中文", "zh-TW"),
             new AppLanguageModel(AppLanguage.Czech, "Czech", "cs-CZ"),
             new AppLanguageModel(AppLanguage.Deutsch, "Deutsch", "de-DE"),
             new AppLanguageModel(AppLanguage.English, "English", "en-US"),

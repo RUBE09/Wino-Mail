@@ -41,6 +41,8 @@ public class WinoTranslationDictionary : Dictionary<string, string>
         var values = ReadLanguage(language)
             ?? throw new InvalidOperationException($"The {language} strings are not embedded.");
 
+        AgentMailTranslationOverrides.Apply(language, values);
+
         foreach (var staleKey in Keys.Where(key => !values.ContainsKey(key)).ToList())
             Remove(staleKey);
 

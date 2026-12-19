@@ -172,7 +172,7 @@
                     HorizontalAlignment="Center"
                     AutomationProperties.AutomationId="CompanionLaunchWinoNoAccountsButton"
                     Command="{x:Bind ViewModel.OpenWinoCommand}"
-                    Content="{x:Bind domain:Translator.Companion_OpenWino, Mode=OneTime}"
+                    Content="{x:Bind OpenAppLabel, Mode=OneTime}"
                     Style="{ThemeResource AccentButtonStyle}" />
             </StackPanel>
         </Grid>
@@ -203,7 +203,7 @@
                     HorizontalAlignment="Center"
                     AutomationProperties.AutomationId="CompanionLaunchWinoUnavailableButton"
                     Command="{x:Bind ViewModel.OpenWinoCommand}"
-                    Content="{x:Bind domain:Translator.Companion_OpenWino, Mode=OneTime}"
+                    Content="{x:Bind OpenAppLabel, Mode=OneTime}"
                     Style="{ThemeResource AccentButtonStyle}" />
             </StackPanel>
         </Grid>
@@ -233,9 +233,9 @@
                 <Button
                     HorizontalAlignment="Center"
                     AutomationProperties.AutomationId="CompanionLaunchWinoLockedButton"
-                    AutomationProperties.Name="{x:Bind domain:Translator.AppLock_OpenWino, Mode=OneTime}"
+                    AutomationProperties.Name="{x:Bind OpenAppLockedLabel, Mode=OneTime}"
                     Command="{x:Bind ViewModel.OpenWinoCommand}"
-                    Content="{x:Bind domain:Translator.AppLock_OpenWino, Mode=OneTime}"
+                    Content="{x:Bind OpenAppLockedLabel, Mode=OneTime}"
                     Style="{ThemeResource AccentButtonStyle}" />
             </StackPanel>
         </Grid>

@@ -10,6 +10,7 @@ public sealed class ReleaseIdentity
     public static ReleaseIdentity Current => _current ?? throw new InvalidOperationException("Release identity has not been initialized.");
 
     public string Distribution { get; }
+    public bool IsAgentMail => Distribution is "Debug" or "AgentMailSideload";
     public string PackageFamilyName { get; }
     public string MailDisplayName => DisplayNames["Mail"];
     public IReadOnlyDictionary<string, string> DisplayNames { get; }
@@ -18,11 +19,15 @@ public sealed class ReleaseIdentity
     public Guid StartupTaskActivatorId { get; }
     /// <summary>COM class of the Widgets Board provider, hosted by Wino.WidgetHost.</summary>
     public Guid WidgetProviderId { get; }
+    /// <summary>Manifest StartupTask ID, unique for the development package.</summary>
+    public string StartupTaskId { get; }
+    /// <summary>Protocol scheme overrides applied to the manifest, keyed by the canonical scheme.</summary>
+    public IReadOnlyDictionary<string, string> ProtocolNames { get; }
     public string SingleInstanceKey => $"WinoMail.{PackageFamilyName}.SingleInstance";
     public string MailHostMutexName => $"Local\\WinoMail.{PackageFamilyName}.MailHostRunning";
     public string AlternateModeEventName => $"Local\\WinoMail.{PackageFamilyName}.ForceAlternateMode";
 
-    private ReleaseIdentity(string distribution, string familyName, Dictionary<string, string> names, Dictionary<string, Guid> ids, Guid startupTaskActivatorId, Guid widgetProviderId)
+    private ReleaseIdentity(string distribution, string familyName, Dictionary<string, string> names, Dictionary<string, Guid> ids, Guid startupTaskActivatorId, Guid widgetProviderId, string startupTaskId, Dictionary<string, string> protocolNames)
     {
         Distribution = distribution;
         PackageFamilyName = familyName;
@@ -30,6 +35,30 @@ public sealed class ReleaseIdentity
         NotificationActivatorIds = new ReadOnlyDictionary<string, Guid>(ids);
         StartupTaskActivatorId = startupTaskActivatorId;
         WidgetProviderId = widgetProviderId;
+        StartupTaskId = startupTaskId;
+        ProtocolNames = new ReadOnlyDictionary<string, string>(protocolNames);
+    }
+
+    public string GetProtocolScheme(string canonicalScheme)
+        => ProtocolNames.TryGetValue(canonicalScheme, out var scheme) ? scheme : canonicalScheme;
+
+    public bool MatchesProtocolScheme(string? scheme, string canonicalScheme)
+        => !string.IsNullOrWhiteSpace(scheme) &&
+           (string.Equals(scheme, canonicalScheme, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(scheme, GetProtocolScheme(canonicalScheme), StringComparison.OrdinalIgnoreCase));
+
+    public Uri NormalizeProtocolUri(Uri uri, string canonicalScheme)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        if (!uri.IsAbsoluteUri || !MatchesProtocolScheme(uri.Scheme, canonicalScheme))
+            return uri;
+        if (string.Equals(uri.Scheme, canonicalScheme, StringComparison.OrdinalIgnoreCase))
+            return uri;
+
+        var separatorIndex = uri.AbsoluteUri.IndexOf(':');
+        return separatorIndex < 0
+            ? uri
+            : new Uri(canonicalScheme + uri.AbsoluteUri[separatorIndex..]);
     }
 
     public static void Initialize(string directory, string packageName, string publisher, string familyName)
@@ -46,7 +75,8 @@ public sealed class ReleaseIdentity
             "Store" => "58272BurakKSE.WinoMailPreview",
             "Sideload" => "WinoMail.Sideload",
             "Beta" => "WinoMail.Beta",
-            "Debug" => "WinoMail.Debug",
+            "AgentMailSideload" => "AgentWork.AgentMail",
+            "Debug" => "AgentWork.AgentMail.Debug",
             _ => throw new InvalidDataException("Unknown release distribution.")
         };
 
@@ -78,6 +108,33 @@ public sealed class ReleaseIdentity
         if (widgetProviderId == Guid.Empty || widgetProviderId == startupTaskActivatorId || ids.ContainsValue(widgetProviderId))
             throw new InvalidDataException("The widget provider ID must be nonempty and distinct from the other activator IDs.");
 
-        return new ReleaseIdentity(distribution!, familyName, names, ids, startupTaskActivatorId, widgetProviderId);
+        var startupTaskId = "WinoStartupId";
+        if (root.TryGetProperty("StartupTaskId", out var startupTaskIdElement))
+        {
+            var value = startupTaskIdElement.GetString();
+            if (string.IsNullOrWhiteSpace(value))
+                throw new InvalidDataException("The startup task ID is missing.");
+            startupTaskId = value;
+        }
+
+        var protocolNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (root.TryGetProperty("ProtocolNames", out var protocolNamesElement))
+        {
+            if (protocolNamesElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("The protocol names must be an object.");
+
+            foreach (var entry in protocolNamesElement.EnumerateObject())
+            {
+                var value = entry.Value.GetString();
+                if (string.IsNullOrWhiteSpace(value))
+                    throw new InvalidDataException("A protocol name is missing.");
+                protocolNames[entry.Name] = value;
+            }
+
+            if (protocolNames.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() != protocolNames.Count)
+                throw new InvalidDataException("Protocol names must be distinct.");
+        }
+
+        return new ReleaseIdentity(distribution!, familyName, names, ids, startupTaskActivatorId, widgetProviderId, startupTaskId, protocolNames);
     }
 }

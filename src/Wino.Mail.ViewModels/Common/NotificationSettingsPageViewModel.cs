@@ -315,7 +315,8 @@ public partial class NotificationSettingsPageViewModel : CoreBaseViewModel,
 
     /// <summary>Opt-in platforms (macOS, Windows) show a switch; iOS is always on while signed in.</summary>
     /// <summary>Desktop: the switch is the app-wide sync method (relay-based on, timer-based off).</summary>
-    public bool IsPushRelayToggleVisible => SettingAvailability.IsAvailable(PlatformSetting.SyncMethod, _capabilities);
+    public bool IsPushRelayToggleVisible => _capabilities.WinoOnlineServices
+        && SettingAvailability.IsAvailable(PlatformSetting.SyncMethod, _capabilities);
 
     /// <summary>The switch state on opt-in platforms; on iOS it mirrors whether the relay is active.</summary>
     [ObservableProperty]

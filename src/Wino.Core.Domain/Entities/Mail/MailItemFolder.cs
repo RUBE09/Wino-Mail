@@ -25,7 +25,29 @@ public class MailItemFolder : IMailItemFolder
     public string DisplayName { get; set; }
 
     [Ignore]
-    public string ResolvedDisplayName => string.IsNullOrWhiteSpace(DisplayName) ? FolderName : DisplayName;
+    public string ResolvedDisplayName => !string.IsNullOrWhiteSpace(DisplayName)
+        ? DisplayName
+        : SpecialFolderType switch
+        {
+            SpecialFolderType.Inbox => Translator.SpecialFolderDisplay_Inbox,
+            SpecialFolderType.Starred => Translator.SpecialFolderDisplay_Starred,
+            SpecialFolderType.Important => Translator.SpecialFolderDisplay_Important,
+            SpecialFolderType.Sent => Translator.SpecialFolderDisplay_Sent,
+            SpecialFolderType.Draft => Translator.SpecialFolderDisplay_Draft,
+            SpecialFolderType.Archive => Translator.SpecialFolderDisplay_Archive,
+            SpecialFolderType.Deleted => Translator.SpecialFolderDisplay_Deleted,
+            SpecialFolderType.Junk => Translator.SpecialFolderDisplay_Junk,
+            SpecialFolderType.Chat => Translator.SpecialFolderDisplay_Chat,
+            SpecialFolderType.Category => Translator.SpecialFolderDisplay_Category,
+            SpecialFolderType.Unread => Translator.SpecialFolderDisplay_Unread,
+            SpecialFolderType.Forums => Translator.SpecialFolderDisplay_Forums,
+            SpecialFolderType.Updates => Translator.SpecialFolderDisplay_Updates,
+            SpecialFolderType.Personal => Translator.SpecialFolderDisplay_Personal,
+            SpecialFolderType.Promotions => Translator.SpecialFolderDisplay_Promotions,
+            SpecialFolderType.Social => Translator.SpecialFolderDisplay_Social,
+            SpecialFolderType.More => Translator.SpecialFolderDisplay_More,
+            _ => FolderName
+        };
 
     /// <summary>
     /// Name with the owner of a shared folder, for places that list it outside its owner's tree (pinned, flat lists).
@@ -33,7 +55,7 @@ public class MailItemFolder : IMailItemFolder
     [Ignore]
     public string QualifiedDisplayName => !string.IsNullOrWhiteSpace(DisplayName) || string.IsNullOrWhiteSpace(OwnerName)
         ? ResolvedDisplayName
-        : string.Format(Translator.SharedFolder_NameWithOwner, FolderName, OwnerName);
+        : string.Format(Translator.SharedFolder_NameWithOwner, ResolvedDisplayName, OwnerName);
 
     /// <summary>
     /// The mailbox owner of a folder outside the personal namespace. Filled by the folder service when it reads

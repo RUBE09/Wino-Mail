@@ -129,14 +129,15 @@ public sealed class PushRelayRegistrationService : IPushRelayRegistrationService
     public bool IsUserOptedIn => Snapshot.IsUserOptedIn;
 
     /// <summary>The head registered the relay adapters and its capabilities allow the relay (pushes, or the desktop socket).</summary>
-    private bool IsPlatformSupported => _identityStore is not null && _deviceInfo is not null
+    private bool IsPlatformSupported => _capabilities.WinoOnlineServices && _identityStore is not null && _deviceInfo is not null
         && (_capabilities.RemoteNotifications || IsOptInPlatform);
 
     /// <summary>Desktop: the app-wide sync method decides whether the relay is used.</summary>
     private bool IsOptInPlatform => SettingAvailability.IsAvailable(PlatformSetting.SyncMethod, _capabilities);
 
     /// <summary>Relay-based sync is selected (always true where the platform offers no choice).</summary>
-    private bool IsRelaySelected => !IsOptInPlatform || _preferences is null || _preferences.SyncMethod == SyncMethod.Relay;
+    private bool IsRelaySelected => _capabilities.WinoOnlineServices
+        && (!IsOptInPlatform || _preferences is null || _preferences.SyncMethod == SyncMethod.Relay);
 
     public Task StartAsync(CancellationToken cancellationToken = default)
     {

@@ -183,6 +183,9 @@ public partial class SettingsMenuProvider(IMessenger messenger,
 
     private async Task RefreshEntitlementAsync()
     {
+        if (!platformCapabilities.WinoOnlineServices)
+            return;
+
         await entitlementService.GetEntitlementAsync().ConfigureAwait(false);
         await entitlementService.RefreshEntitlementAsync().ConfigureAwait(false);
     }

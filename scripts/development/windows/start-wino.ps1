@@ -1,7 +1,7 @@
 #requires -Version 7.2
 <#
 .SYNOPSIS
-Build changed Debug x64 inputs, then deploy and launch the WinoMail.Debug development package.
+Build changed Debug x64 inputs, then deploy and launch the AgentWork.AgentMail.Debug development package.
 .DESCRIPTION
 F5 uses this single helper to avoid the SDK's repeated XAML work on unchanged inputs.
 State is local to artifacts/f5. Failed runs never become a reusable build.

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Apply a release profile (identity, display names, COM class IDs) to a Wino package manifest.
+Apply a release profile (identity, display names, protocol names, startup task ID, COM class IDs) to a Wino package manifest.
 .DESCRIPTION
 build-releases.ps1 dot-sources this file for the sideload channels. Debug builds of Wino.Mail.WinUI run it
 with -ManifestPath, -ProfilePath and -OutputPath to give the development package its own identity.
@@ -25,10 +25,89 @@ function Get-WidgetDefinitionMode {
     }
 }
 
+function Get-ProfileProperty {
+    param([object]$Profile, [string]$Name)
+
+    $property = $Profile.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    return $property.Value
+}
+
+function Get-ProfileMapValue {
+    param([object]$Map, [string]$Name)
+
+    if ($null -eq $Map) { return $null }
+    if ($Map -is [System.Collections.IDictionary]) {
+        foreach ($key in $Map.Keys) {
+            if ([string]::Equals([string]$key, $Name, [System.StringComparison]::OrdinalIgnoreCase)) { return $Map[$key] }
+        }
+        return $null
+    }
+    foreach ($entry in $Map.PSObject.Properties) {
+        if ([string]::Equals($entry.Name, $Name, [System.StringComparison]::OrdinalIgnoreCase)) { return $entry.Value }
+    }
+    return $null
+}
+
 function Set-WinoManifestProfile {
     param([xml]$Manifest, [object]$Profile)
 
     $Manifest.Package.Properties.DisplayName = $Profile.DisplayNames.Mail
+    $publisherDisplayName = Get-ProfileProperty $Profile 'PublisherDisplayName'
+    if ($null -ne $publisherDisplayName) {
+        if ([string]::IsNullOrWhiteSpace([string]$publisherDisplayName)) { throw 'PublisherDisplayName is empty.' }
+        $Manifest.Package.Properties.PublisherDisplayName = [string]$publisherDisplayName
+    }
+
+    $startupTaskId = Get-ProfileProperty $Profile 'StartupTaskId'
+    if ($null -ne $startupTaskId) {
+        if ([string]::IsNullOrWhiteSpace([string]$startupTaskId)) { throw 'StartupTaskId is empty.' }
+        foreach ($startup in $Manifest.Package.SelectNodes(".//*[local-name()='StartupTask']")) {
+            $startup.SetAttribute('TaskId', [string]$startupTaskId)
+        }
+    }
+
+    $removeProtocolNames = Get-ProfileProperty $Profile 'RemoveProtocolNames'
+    if ($null -ne $removeProtocolNames) {
+        $namesToRemove = @($removeProtocolNames)
+        foreach ($candidate in $namesToRemove) {
+            if ([string]::IsNullOrWhiteSpace([string]$candidate)) { throw 'RemoveProtocolNames contains an empty protocol name.' }
+        }
+        foreach ($protocol in @($Manifest.Package.SelectNodes(".//*[local-name()='Protocol']"))) {
+            $name = [string]$protocol.GetAttribute('Name')
+            foreach ($candidate in $namesToRemove) {
+                if ([string]::Equals([string]$candidate, $name, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $parent = $protocol.ParentNode
+                    [void]$parent.RemoveChild($protocol)
+                    if ($parent.LocalName -eq 'Extension' -and $parent.SelectNodes("*").Count -eq 0) {
+                        [void]$parent.ParentNode.RemoveChild($parent)
+                    }
+                    break
+                }
+            }
+        }
+    }
+
+    $protocolNames = Get-ProfileProperty $Profile 'ProtocolNames'
+    $protocolDisplayNames = Get-ProfileProperty $Profile 'ProtocolDisplayNames'
+    if ($null -ne $protocolNames -or $null -ne $protocolDisplayNames) {
+        foreach ($protocol in $Manifest.Package.SelectNodes(".//*[local-name()='Protocol']")) {
+            $name = [string]$protocol.GetAttribute('Name')
+            $displayName = Get-ProfileMapValue $protocolDisplayNames $name
+            if ($null -ne $displayName) {
+                if ([string]::IsNullOrWhiteSpace([string]$displayName)) { throw "Protocol display name for $name is empty." }
+                $node = $protocol.SelectSingleNode("*[local-name()='DisplayName']")
+                if ($null -eq $node) { throw "Protocol $name has no DisplayName node." }
+                $node.InnerText = [string]$displayName
+            }
+            $replacement = Get-ProfileMapValue $protocolNames $name
+            if ($null -ne $replacement) {
+                if ([string]::IsNullOrWhiteSpace([string]$replacement)) { throw "Protocol name for $name is empty." }
+                $protocol.SetAttribute('Name', [string]$replacement)
+            }
+        }
+    }
+
     $entries = @{ App = 'Mail'; CalendarApp = 'Calendar'; ContactsApp = 'People'; ToDoApp = 'Tasks' }
     foreach ($app in $Manifest.Package.Applications.Application) {
         $mode = $entries[[string]$app.Id]

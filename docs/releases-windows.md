@@ -11,10 +11,12 @@ The release script creates packages locally. Publication to Microsoft Store or t
 | Store | Partner Center upload and signed local-update bundle | Package sources and a local Store-subject test certificate. Partner Center access is required for publication. |
 | Beta | Signed bundle with the beta App Installer feed | Wino Artifact Signing account; download-site access for publication. |
 | Stable sideload | Separate signed bundle with the stable App Installer feed | Same signing account; download-site access for publication. |
+| Agent Mail sideload | Local signed bundle for the independent `AgentWork.AgentMail` identity | A local code-signing certificate for publisher `CN=AgentWork` (or an explicit publisher/certificate) in `Cert:\CurrentUser\My`. No Azure signing account or download feed. |
 
 All channels use the same source and compiled binaries. Selecting Beta does not enable a separate compiler configuration or feature set.
-Each distribution has its own package identity and runtime profile. All three can run at the same time.
+Each distribution has its own package identity and runtime profile. All four channels can run at the same time.
 Release maintainers decide which version to publish to each feed.
+The Agent Mail channel uses the existing build, profile and verification pipeline but keeps its profile, package identity, staging directory and output folder independent of the upstream Wino channels. It does not change upstream service endpoints, OAuth client IDs or service behavior, and the repository license remains GPLv3.
 
 ## Before you run the script
 
@@ -32,7 +34,7 @@ pwsh -NoProfile -File .\scripts\release\windows\build-releases.ps1
 ```
 
 The script first asks whether to translate missing resources (see [Translations](#translations)).
-Then select **yes** or **no** for Store, Beta, and stable sideload. Then select **x64** or **All**.
+Then select **yes** or **no** for Store, Beta, stable sideload, and Agent Mail sideload. Then select **x64** or **All**.
 All includes x86, x64, and ARM64. If all channels are No, the script exits.
 
 The script reads the version from `src/Wino.Mail.WinUI/Package.appxmanifest`. It does not increment the version or change the source manifest.
@@ -41,10 +43,11 @@ For example, `2.0.55.0` is valid.
 
 The script compiles Release once for each selected architecture. All three channels use the same compiled binaries.
 Each invocation keeps its build intermediates inside that run's staging directory, so a Visual Studio build or another release run cannot lock its XAML compiler outputs.
-Sideload packaging replaces the identity, runtime profile, notification IDs, and resource index without compilation.
+Sideload packaging replaces the identity, runtime profile, notification IDs, protocol names, and resource index without compilation.
 Beta packaging also replaces display names and artwork. Theme and accent preferences do not change.
 The script creates and signs a separate bundle for each sideload distribution.
-It checks each final copy against its signed bundle. Each sideload distribution receives its own App Installer update feed.
+Agent Mail sideload uses its own `AgentWork.AgentMail` profile and a local certificate signature; it produces no App Installer feed.
+It checks each final copy against its signed bundle. Each upstream sideload distribution receives its own App Installer update feed.
 The script does not install or launch packages.
 
 For a Store release, the script selects a test certificate from `Cert:\CurrentUser\My`.
@@ -75,11 +78,13 @@ pwsh -NoProfile -File .\scripts\release\windows\build-releases.ps1 -NonInteracti
 
 ## Beta artwork and runtime profiles
 
-The source `release-profile.json` describes Store stable. `scripts/release/windows/profiles` contains the two sideload profiles.
-`release-profile.Debug.json` describes the `WinoMail.Debug` development package that Debug builds install; it is never released.
+The source `release-profile.json` describes Store stable. `scripts/release/windows/profiles` contains the Beta and stable sideload profiles and the Agent Mail sideload profile (`AgentMailSideload.json`).
+`release-profile.Debug.json` describes the `AgentWork.AgentMail.Debug` development package that Debug builds install; it is never released.
 `WinoPackageProfile.ps1` applies a profile to the manifest for both the sideload packager and Debug builds.
 The packager checks profile identity, notification IDs, and the session-start task's COM class ID (`StartupTaskActivatorId`) against the generated manifest.
 The app reads its profile before activation. Mutex and event names use the installed package family name, without the version.
+
+The Agent Mail sideload profile sets the independent package identity `AgentWork.AgentMail`, publisher `CN=AgentWork`, display names "Agent Mail", and its own notification, session-start and widget COM IDs, startup task ID and Agent Mail protocol names. Upstream Store, Beta, Sideload and Debug profiles remain unchanged. The Agent Mail sideload profile retains the Google OAuth redirect scheme `google.pw.oauth2` and removes the `wino` protocol. It uses the unique Agent Mail schemes `agentmail-mailto`, `agentmail-webcal`, and `agentmail-webcals` in place of the shared `mailto`, `webcal`, and `webcals` protocols.
 
 Supply beta artwork under `scripts/release/Assets/Beta`, with paths that match the packaged assets.
 See the README in that directory for the asset inventory command.
@@ -95,6 +100,27 @@ pwsh -NoProfile -File .\scripts\release\windows\build-releases.ps1 -NonInteracti
 For all architectures, supply `x86,x64,ARM64` from PowerShell.
 Beta builds reach testers only through the beta App Installer feed (`publish-releases.ps1`). They never get a GitHub release or tag.
 GitHub Releases list stable versions only; `scripts/release/release.ps1 publish` creates them after the Store build is live. See the [release guide](releases.md).
+
+## Agent Mail local sideload
+
+Build the independent Agent Mail sideload package without selecting any upstream Wino channel:
+
+```powershell
+pwsh -NoProfile -File .\scripts\release\windows\build-releases.ps1 -NonInteractive -AgentMailSideload -Architectures x64
+```
+
+The Release Agent Mail sideload build requires an already-installed local code-signing certificate with subject `CN=AgentWork` by default and Visual Studio Build Tools with MSVC; install the Build Tools if they are not installed. The certificate must already exist locally in `Cert:\CurrentUser\My` with an accessible private key, a currently valid code-signing Enhanced Key Usage (`1.3.6.1.5.5.7.3.3`), and a subject exactly matching the package publisher; the script never creates or exports certificates. The package uses that profile publisher by default, and the script does not need the `WINO_BETA_RELEASE_*` Azure variables or download-feed URLs.
+
+Agent Mail artwork is read from `-AgentMailAssetsPath`, which defaults to `scripts/development/windows/DebugAssets` in the repository. Supply every declared branding asset there or pass another directory matching the packaged asset paths.
+
+To use a different publisher or an explicit certificate, pass `-AgentMailPublisher` and/or `-AgentMailCertificateThumbprint`. Environment variables `WINO_AGENTMAIL_PUBLISHER` and `WINO_AGENTMAIL_CERTIFICATE_THUMBPRINT` provide the same defaults for repeated local builds. When only a thumbprint is supplied, the selected certificate's subject becomes the package publisher.
+
+```powershell
+pwsh -NoProfile -File .\scripts\release\windows\build-releases.ps1 -NonInteractive -AgentMailSideload -Architectures x64 `
+  -AgentMailPublisher 'CN=AgentWork' -AgentMailCertificateThumbprint 0123456789ABCDEF0123456789ABCDEF01234567
+```
+
+The Agent Mail package is written to its own `<OutputRoot>\<version>\AgentMailSideload` folder as `AgentMail_Sideload_<version>.msixbundle` (with `Dependencies` when required). Its compilation and packaging use channel-specific staging subdirectories; it never writes or replaces the upstream `Store`, `Beta` or `Sideload` outputs, and `publish-releases.ps1` does not upload it. The package is a local sideload build: trust your certificate for installation yourself, then install the bundle with `Add-AppxPackage`. The script does not install it, upload symbols to upstream Sentry, or create an App Installer feed.
 
 ## Main database relocation
 
@@ -131,6 +157,7 @@ Store-only builds do not require Azure credentials. Microsoft signs Store packag
 The script uses SignTool only for the local-update bundle.
 Beta and stable sideload builds require the Wino Azure Artifact Signing account and a public-trust certificate profile.
 Request access and account details from the project maintainers. Creating an unrelated Azure account does not grant permission to sign official Wino packages.
+Agent Mail sideload does not use this Azure setup; it uses a local code-signing certificate as described in [Agent Mail local sideload](#agent-mail-local-sideload).
 
 1. Install the client tools:
 
@@ -170,6 +197,9 @@ Packages appear under `WINO_RELEASES_ROOT` (for example `D:\Wino Releases`), one
     WinoMail_SideloadRelease_2.0.55.msixbundle
     WinoMail.appinstaller
     Dependencies/                       (when required)
+  AgentMailSideload/
+    AgentMail_Sideload_2.0.55.0.msixbundle
+    Dependencies/                       (when required)
   Store/
     WinoMail_Store_2.0.55.0.msixupload
     WinoMail_Store_2.0.55.0.msixbundle
@@ -195,8 +225,9 @@ The upload script uses the `SENTRY_AUTH_TOKEN` environment variable and the
 `bkaankose/winomail` Sentry project. It uploads the symbols for one exact
 build once, regardless of how many signed packages were produced.
 
-Only selected channels appear. Both sideload bundles have a verified, timestamped signature.
+Only selected channels appear. Both upstream sideload bundles have a verified, timestamped signature; the Agent Mail sideload bundle has a verified local signature from the selected certificate.
 Stable sideload folder and bundle names use three version components. Package manifests and App Installer versions retain all four components.
+The Agent Mail sideload folder is named `AgentMailSideload`; its bundle keeps all four version components.
 The Store upload includes the architecture bundle and symbols.
 The script does not change the Store upload file.
 The separate Store `.msixbundle` retains the Store identity and has a local test signature.
@@ -204,7 +235,8 @@ The `.cer` file contains the public test certificate.
 The script verifies package identities, architectures, binary hashes, and sideload resource candidates before it completes.
 
 To publish a Store release, submit the `.msixupload` file with `submit-store.ps1` (see [Submit to Microsoft Store](#submit-to-microsoft-store)).
-The script creates App Installer update feeds for the selected sideload channels. It does not upload any files; `publish-releases.ps1` does.
+The script creates App Installer update feeds for the selected Beta and stable sideload channels. It does not create a feed for Agent Mail sideload.
+It does not upload any files; `publish-releases.ps1` publishes Beta and stable sideload only.
 
 ## Submit to Microsoft Store
 

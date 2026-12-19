@@ -248,7 +248,8 @@ public class NavigationService : INavigationService
             WinoApplicationMode.Settings => Wino.NotificationHost.Contracts.ReleaseIdentity.Current.Distribution switch
             {
                 "Beta" => "Wino Settings Beta",
-                "Debug" => "Wino Settings (Debug)",
+                "Debug" => $"{Wino.NotificationHost.Contracts.ReleaseIdentity.Current.MailDisplayName} Settings (Debug)",
+                "AgentMailSideload" => $"{Wino.NotificationHost.Contracts.ReleaseIdentity.Current.MailDisplayName} Settings",
                 _ => "Wino Settings"
             },
             _ => Wino.NotificationHost.Contracts.ReleaseIdentity.Current.MailDisplayName

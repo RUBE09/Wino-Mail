@@ -86,10 +86,18 @@
                         right, so nothing in the title bar reflows while it is expanded either.
                     -->
                     <TitleBar.LeftHeader>
-                        <Grid VerticalAlignment="Center">
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                            <syncButton:WinoSynchronizationButton
+                                x:Name="ShellSynchronizationButton"
+                                Margin="-2,0,0,0"
+                                VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="ShellSynchronizationButton"
+                                Canvas.ZIndex="1"
+                                Click="ShellSynchronizationButtonClicked"
+                                Visibility="Collapsed" />
                             <StackPanel
                                 x:Name="ShellTitleHost"
-                                Margin="40,0,0,0"
+                                Margin="0,0,0,0"
                                 VerticalAlignment="Center"
                                 Orientation="Horizontal"
                                 Spacing="8">
@@ -112,15 +120,7 @@
                                     TextTrimming="CharacterEllipsis"
                                     TextWrapping="NoWrap" />
                             </StackPanel>
-                            <syncButton:WinoSynchronizationButton
-                                x:Name="ShellSynchronizationButton"
-                                Margin="-2,0,0,0"
-                                HorizontalAlignment="Left"
-                                AutomationProperties.AutomationId="ShellSynchronizationButton"
-                                Canvas.ZIndex="1"
-                                Click="ShellSynchronizationButtonClicked"
-                                Visibility="Collapsed" />
-                        </Grid>
+                        </StackPanel>
                     </TitleBar.LeftHeader>
                     <TitleBar.Resources>
                         <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
@@ -248,13 +248,28 @@
                                 </Button.Flyout>
                             </Button>
                             <Button
+                                x:Name="AgentAutomationButton"
+                                Width="38"
+                                Height="38"
+                                Padding="0"
+                                AutomationProperties.AutomationId="AgentAutomationButton"
+                                AutomationProperties.Name="自动化工作台"
+                                Background="Transparent"
+                                BorderBrush="Transparent"
+                                Click="AgentAutomationButtonClicked"
+                                ToolTipService.ToolTip="自动化工作台"
+                                Visibility="Collapsed">
+                                <Viewbox Width="22" Height="22">
+                                    <coreControls:WinoFontIcon Icon="Wrench" />
+                                </Viewbox>
+                            </Button>
+                            <Button
                                 x:Name="WinoAccountButton"
                                 AutomationProperties.AutomationId="WinoAccountButton"
                                 AutomationProperties.Name="{x:Bind domain:Translator.WinoAccount_Titlebar_SignedOutTitle}"
                                 Background="Transparent"
                                 BorderBrush="Transparent"
-                                ToolTipService.ToolTip="{x:Bind domain:Translator.WinoAccount_Titlebar_SignedOutTitle}"
-                                Visibility="{x:Bind winuiHelpers:XamlHelpers.ReverseBoolToVisibilityConverter(PreferencesService.IsWinoAccountButtonHidden), Mode=OneTime}">
+                                ToolTipService.ToolTip="{x:Bind domain:Translator.WinoAccount_Titlebar_SignedOutTitle}">
                                 <Button.Flyout>
                                     <Flyout
                                         x:Name="WinoAccountFlyout"

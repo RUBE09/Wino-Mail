@@ -11,6 +11,7 @@ using Wino.Core.Domain.Enums;
 using Wino.Core.Domain.Models.Accounts;
 using Wino.Core.Domain.Models.Launch;
 using Wino.Mail.WinUI;
+using Wino.NotificationHost.Contracts;
 using WinRT;
 
 namespace Wino.Mail.WinUI.Activation;
@@ -562,14 +563,15 @@ internal sealed class AppActivationHandler
         if (activationArgs == null ||
             activationArgs.Kind != ExtendedActivationKind.Protocol ||
             activationArgs.Data is not IProtocolActivatedEventArgs { Uri: { } protocolUri } ||
-            !string.Equals(protocolUri.Scheme, "mailto", System.StringComparison.OrdinalIgnoreCase))
+            !ReleaseIdentity.Current.MatchesProtocolScheme(protocolUri.Scheme, "mailto"))
         {
             return false;
         }
 
         try
         {
-            mailToUri = new MailToUri(protocolUri.AbsoluteUri);
+            var normalizedUri = ReleaseIdentity.Current.NormalizeProtocolUri(protocolUri, "mailto");
+            mailToUri = new MailToUri(normalizedUri.AbsoluteUri);
             return true;
         }
         catch
@@ -625,16 +627,17 @@ internal sealed class AppActivationHandler
             activationArgs.Data is IProtocolActivatedEventArgs protocolArgs)
         {
             var scheme = protocolArgs.Uri?.Scheme;
+            var releaseIdentity = ReleaseIdentity.Current;
 
-            if (string.Equals(scheme, "webcal", System.StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(scheme, "webcals", System.StringComparison.OrdinalIgnoreCase))
+            if (releaseIdentity.MatchesProtocolScheme(scheme, "webcal") ||
+                releaseIdentity.MatchesProtocolScheme(scheme, "webcals"))
             {
                 mode = WinoApplicationMode.Calendar;
                 return true;
             }
 
-            if (string.Equals(scheme, "mailto", System.StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(scheme, "google.pw.oauth2", System.StringComparison.OrdinalIgnoreCase) ||
+            if (releaseIdentity.MatchesProtocolScheme(scheme, "mailto") ||
+                releaseIdentity.MatchesProtocolScheme(scheme, "google.pw.oauth2") ||
                 WinoAccountExternalAuth.IsCallback(protocolArgs.Uri))
             {
                 mode = WinoApplicationMode.Mail;

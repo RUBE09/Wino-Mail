@@ -25,7 +25,7 @@
                 <controls:SettingsCard AutomationProperties.AutomationId="SignatureAndEncryptionPageSettingsCard">
                     <!--TODO: Not working
                         <TextBlock Visibility="{Binding ViewModel.PersonalCertificatesEmpty, Mode=OneWay}">
-                            <Run Text="There are no items." />
+                            <Run Text="暂无项目。" />
                         </TextBlock>-->
 
                     <ListView
@@ -116,7 +116,7 @@
 
                 <!--TODO: Not working
                      <TextBlock Visibility="{Binding ViewModel.RecipientCertificatesEmpty, Mode=OneWay}">
-                         <Run Text="There are no items." />
+                         <Run Text="暂无项目。" />
                      </TextBlock>-->
 
                 <controls:SettingsCard>

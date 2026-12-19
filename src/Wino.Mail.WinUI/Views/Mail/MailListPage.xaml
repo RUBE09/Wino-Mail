@@ -944,7 +944,7 @@
                                 <Button
                                     AutomationProperties.AutomationId="MailListPageButton"
                                     Command="{x:Bind ViewModel.EnableFolderSynchronizationCommand}"
-                                    Content="Enable" />
+                                    Content="启用" />
                             </InfoBar.ActionButton>
                         </coreControls:QuietInfoBar>
                     </StackPanel>

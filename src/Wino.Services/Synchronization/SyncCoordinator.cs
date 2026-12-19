@@ -124,7 +124,8 @@ public sealed class SyncCoordinator : ISyncCoordinator,
         _introduction = introduction;
         _socket = socket;
         _timeProvider = timeProvider ?? TimeProvider.System;
-        _snapshot = SyncCoordinationSnapshot.Initial(HasChoice ? EffectiveSyncMode.RelayFallback : EffectiveSyncMode.PlatformPush, _timeProvider.GetUtcNow());
+        _snapshot = SyncCoordinationSnapshot.Initial(HasChoice ? EffectiveSyncMode.RelayFallback
+            : _capabilities.WinoOnlineServices ? EffectiveSyncMode.PlatformPush : EffectiveSyncMode.Timer, _timeProvider.GetUtcNow());
     }
 
     /// <summary>Desktop: the user picks timer-based or relay-based sync. Mobile: pushes only.</summary>
@@ -284,7 +285,7 @@ public sealed class SyncCoordinator : ISyncCoordinator,
 
     public void RequestRelayRetry(RelayRetryTrigger trigger)
     {
-        if (!HasChoice)
+        if (!HasChoice || !_capabilities.WinoOnlineServices)
             return;
 
         var snapshot = Snapshot;
@@ -758,6 +759,9 @@ public sealed class SyncCoordinator : ISyncCoordinator,
     /// <summary>Called under <see cref="_gate"/>.</summary>
     private EffectiveSyncMode ComputeMode()
     {
+        if (!_capabilities.WinoOnlineServices)
+            return EffectiveSyncMode.Timer;
+
         if (!HasChoice)
             return EffectiveSyncMode.PlatformPush;
         if (_preferences.SyncMethod == SyncMethod.Timer)

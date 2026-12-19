@@ -214,8 +214,8 @@
     <Content Include="Assets\AppEntries\ToDo.svg" />
     <Content Include="Assets\AppEntries\Calendar.svg" />
     <Content Include="Assets\AppEntries\People.svg" />
-    <Content Include="release-profile.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(WinoDebugIdentity)' != 'true'" />
-    <Content Include="release-profile.Debug.json" Link="release-profile.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(WinoDebugIdentity)' == 'true'" />
+    <Content Include="release-profile.json" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" Condition="'$(WinoDebugIdentity)' != 'true'" />
+    <Content Include="release-profile.Debug.json" Link="release-profile.json" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" Condition="'$(WinoDebugIdentity)' == 'true'" />
     <Content Include="Assets\Wino_Icon.ico" />
     <Content Include="Assets\Wino_Icon_Unread.ico" />
     <Content Include="Assets\WinoLogo.png" />
@@ -295,6 +295,7 @@
 	<PackageReference Include="Serilog.Extensions.Logging" />
 	<PackageReference Include="sqlite-net-pcl" />
 	<PackageReference Include="EmailValidation" />
+	<PackageReference Include="System.Security.Cryptography.ProtectedData" />
 	<PackageReference Include="WinUIEx" />
 	<PackageReference Include="Wino.Mail.Contracts" />
   </ItemGroup>
@@ -517,7 +518,7 @@
   </PropertyGroup>
 
   <!--
-    Debug builds install as WinoMail.Debug with plum (#6D214F) artwork, beside the Store, Beta and Sideload packages.
+    Debug builds install as AgentWork.AgentMail.Debug with plum (#6D214F) artwork, beside the Store, Beta and Sideload packages.
     Pass -p:WinoDebugIdentity=false to build Debug under the Store identity, for example to test Store add-ons.
   -->
   <PropertyGroup>
@@ -546,12 +547,15 @@
   <Target Name="WinoUseDebugArtwork" BeforeTargets="AssignTargetPaths" Condition="'$(WinoDebugIdentity)' == 'true'">
     <ItemGroup>
       <_WinoStableArtwork Include="@(Content)" Condition="Exists('$(WinoDebugAssetsRoot)%(Identity)')" />
-      <_WinoStableArtwork>
+      <!-- Content can list a file twice (glob plus explicit Include); one package item per path avoids APPX1101. -->
+      <_WinoStableArtworkDistinct Include="@(_WinoStableArtwork->Distinct())" />
+      <_WinoStableArtworkDistinct>
         <Link>%(Identity)</Link>
-      </_WinoStableArtwork>
+      </_WinoStableArtworkDistinct>
       <Content Remove="@(_WinoStableArtwork)" />
-      <Content Include="@(_WinoStableArtwork->'$(WinoDebugAssetsRoot)%(Identity)')" />
+      <Content Include="@(_WinoStableArtworkDistinct->'$(WinoDebugAssetsRoot)%(Identity)')" />
       <_WinoStableArtwork Remove="@(_WinoStableArtwork)" />
+      <_WinoStableArtworkDistinct Remove="@(_WinoStableArtworkDistinct)" />
     </ItemGroup>
   </Target>
 

@@ -7,6 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:primitives="using:Wino.Mail.Controls.Primitives"
     xmlns:viewsAbstract="using:Wino.Mail.WinUI.Views.Abstract"
+    FontFamily="Segoe UI, Microsoft YaHei UI"
     mc:Ignorable="d">
 
     <Grid
@@ -23,23 +24,41 @@
         </Grid.RowDefinitions>
 
         <!--  Brand  -->
-        <StackPanel HorizontalAlignment="Center" Spacing="4">
-            <Image
+        <StackPanel HorizontalAlignment="Center" Spacing="8">
+            <Grid
                 Width="128"
                 Height="128"
                 Margin="0,0,0,12"
-                HorizontalAlignment="Center"
-                Source="ms-appx:///Assets/AppEntries/Mail.svg"
-                Stretch="Uniform" />
+                HorizontalAlignment="Center">
+                <Image
+                    AutomationProperties.Name="Agent Mail"
+                    Source="ms-appx:///Assets/AppEntries/MailAssets/Square150x150Logo.png"
+                    Stretch="Uniform"
+                    Visibility="{x:Bind IsAgentMail}" />
+                <Image
+                    Source="ms-appx:///Assets/AppEntries/Mail.svg"
+                    Stretch="Uniform"
+                    Visibility="{x:Bind ShowsWinoBranding}" />
+            </Grid>
             <TextBlock
+                MaxWidth="720"
                 HorizontalAlignment="Center"
+                FontFamily="Segoe UI, Microsoft YaHei UI"
+                LineHeight="40"
                 Style="{StaticResource TitleTextBlockStyle}"
-                Text="{x:Bind domain:Translator.WelcomeWindow_Title}" />
+                Text="{x:Bind WelcomeTitle}"
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
             <TextBlock
+                MaxWidth="600"
                 HorizontalAlignment="Center"
+                FontFamily="Segoe UI, Microsoft YaHei UI"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                LineHeight="24"
                 Style="{StaticResource BodyTextBlockStyle}"
-                Text="{x:Bind domain:Translator.WelcomeWindow_AppDescription}" />
+                Text="{x:Bind domain:Translator.WelcomeWindow_AppDescription}"
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
         </StackPanel>
 
         <!--  Get started  -->
@@ -49,15 +68,20 @@
             Spacing="8">
             <Button
                 MinWidth="240"
-                Padding="12,10"
+                Padding="20,12"
                 HorizontalAlignment="Center"
                 AutomationProperties.AutomationId="WelcomePageV2Button"
                 Command="{x:Bind ViewModel.GetStartedCommand}"
+                FontFamily="Segoe UI, Microsoft YaHei UI"
                 Style="{StaticResource AccentButtonStyle}">
                 <TextBlock
                     HorizontalAlignment="Center"
+                    FontFamily="Segoe UI, Microsoft YaHei UI"
                     FontWeight="SemiBold"
-                    Text="{x:Bind domain:Translator.WelcomeWindow_GetStartedButton}" />
+                    LineHeight="24"
+                    Text="{x:Bind domain:Translator.WelcomeWindow_GetStartedButton}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
             </Button>
         </StackPanel>
 
@@ -66,52 +90,69 @@
             Grid.Row="2"
             MaxWidth="600"
             HorizontalAlignment="Center"
-            Spacing="4">
+            Spacing="8">
             <TextBlock
+                MaxWidth="560"
                 HorizontalAlignment="Center"
+                FontFamily="Segoe UI, Microsoft YaHei UI"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                LineHeight="20"
                 Style="{StaticResource CaptionTextBlockStyle}"
-                Text="{x:Bind domain:Translator.WelcomeWindow_RestoreOrImportCaption}" />
+                Text="{x:Bind domain:Translator.WelcomeWindow_RestoreOrImportCaption}"
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
 
             <!--  The links wrap onto a second line when a translation is long.  -->
-            <primitives:WinoWrapPanel HorizontalAlignment="Center" HorizontalSpacing="8">
+            <primitives:WinoWrapPanel
+                HorizontalAlignment="Center"
+                HorizontalSpacing="8"
+                VerticalSpacing="6">
                 <HyperlinkButton
                     AutomationProperties.AutomationId="WelcomePageV2HyperlinkButton"
                     AutomationProperties.Name="{x:Bind domain:Translator.WelcomeWindow_ImportFromWinoAccount}"
                     Command="{x:Bind ViewModel.ImportFromWinoAccountCommand}"
-                    Content="{x:Bind domain:Translator.WelcomeWindow_RestoreLinkWinoAccount}" />
+                    Content="{x:Bind domain:Translator.WelcomeWindow_RestoreLinkWinoAccount}"
+                    FontFamily="Segoe UI, Microsoft YaHei UI"
+                    Visibility="{x:Bind ShowsWinoOnlineImport}" />
                 <HyperlinkButton
                     AutomationProperties.AutomationId="WelcomePageV2HyperlinkButton2"
                     AutomationProperties.Name="{x:Bind domain:Translator.WelcomeWindow_ImportFromJsonFile}"
                     Command="{x:Bind ViewModel.ImportFromJsonCommand}"
-                    Content="{x:Bind domain:Translator.WelcomeWindow_BackupFileLink}" />
+                    Content="{x:Bind domain:Translator.WelcomeWindow_BackupFileLink}"
+                    FontFamily="Segoe UI, Microsoft YaHei UI" />
                 <HyperlinkButton
                     AutomationProperties.AutomationId="WelcomePageImportFromOtherClients"
                     AutomationProperties.Name="{x:Bind domain:Translator.MailClientImport_Title}"
                     Command="{x:Bind ViewModel.ImportFromOtherMailClientsCommand}"
-                    Content="{x:Bind domain:Translator.WelcomeWindow_RestoreLinkOtherClients}" />
+                    Content="{x:Bind domain:Translator.WelcomeWindow_RestoreLinkOtherClients}"
+                    FontFamily="Segoe UI, Microsoft YaHei UI" />
             </primitives:WinoWrapPanel>
 
             <StackPanel
                 x:Name="ImportProgressPanel"
-                Margin="0,8,0,0"
+                Margin="0,12,0,0"
                 HorizontalAlignment="Stretch"
                 Spacing="8"
                 Visibility="{x:Bind ViewModel.IsImportInProgress, Mode=OneWay}">
                 <TextBlock
                     HorizontalAlignment="Center"
+                    FontFamily="Segoe UI, Microsoft YaHei UI"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    LineHeight="20"
                     Style="{StaticResource CaptionTextBlockStyle}"
-                    Text="{x:Bind domain:Translator.WelcomeWindow_ImportInProgress}" />
+                    Text="{x:Bind domain:Translator.WelcomeWindow_ImportInProgress}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
                 <ProgressBar IsIndeterminate="True" />
             </StackPanel>
 
             <!--  The restore outcome when nothing could be imported (no backup, no accounts): an InfoBar so it is not missed.  -->
             <InfoBar
                 x:Name="ImportStatusInfoBar"
-                Margin="0,8,0,0"
+                Margin="0,12,0,0"
                 HorizontalAlignment="Stretch"
                 AutomationProperties.AutomationId="WelcomePageV2ImportStatusInfoBar"
+                FontFamily="Segoe UI, Microsoft YaHei UI"
                 IsClosable="False"
                 IsOpen="{x:Bind ViewModel.HasImportStatus, Mode=OneWay}"
                 Message="{x:Bind ViewModel.ImportStatusMessage, Mode=OneWay}"

@@ -4,9 +4,11 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
 using Serilog;
+using Wino.Authentication;
 using Wino.Core.Domain.Interfaces;
 
 namespace Wino.Providers.Gmail.Authentication;
@@ -14,13 +16,14 @@ namespace Wino.Providers.Gmail.Authentication;
 public sealed class GoogleMailboxProfileService : IGoogleMailboxProfileService
 {
     private const string UserInfoUrl = "https://openidconnect.googleapis.com/v1/userinfo";
+    private const string GmailProfileUrl = "https://gmail.googleapis.com/gmail/v1/users/me/profile";
 
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
     private static readonly ILogger Logger = Log.ForContext<GoogleMailboxProfileService>();
 
     private readonly HttpClient _httpClient;
 
-    public GoogleMailboxProfileService() : this(new HttpClient())
+    public GoogleMailboxProfileService() : this(new HttpClient(SystemHttpProxy.CreateHandler(), disposeHandler: true))
     {
     }
 
@@ -35,28 +38,55 @@ public sealed class GoogleMailboxProfileService : IGoogleMailboxProfileService
         if (string.IsNullOrWhiteSpace(accessToken))
             return null;
 
+        var address = await TryGetEmailAsync(
+            "Google userinfo",
+            UserInfoUrl,
+            accessToken,
+            GoogleUserInfoJsonContext.Default.GoogleUserInfoResponse,
+            response => response.Email,
+            cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(address))
+            return address.Trim();
+
+        address = await TryGetEmailAsync(
+            "Gmail profile",
+            GmailProfileUrl,
+            accessToken,
+            GmailProfileJsonContext.Default.GmailProfileResponse,
+            response => response.EmailAddress,
+            cancellationToken).ConfigureAwait(false);
+        return string.IsNullOrWhiteSpace(address) ? null : address.Trim();
+    }
+
+    private async Task<string?> TryGetEmailAsync<TResponse>(
+        string source,
+        string url,
+        string accessToken,
+        JsonTypeInfo<TResponse> responseType,
+        Func<TResponse, string?> emailSelector,
+        CancellationToken cancellationToken)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(RequestTimeout);
 
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, UserInfoUrl);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
             using var response = await _httpClient.SendAsync(request, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                Logger.Information("The Google userinfo request answered {StatusCode}.", (int)response.StatusCode);
+                Logger.Information("The {Source} request answered {StatusCode}.", source, (int)response.StatusCode);
                 return null;
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             var document = await JsonSerializer
-                .DeserializeAsync(stream, GoogleUserInfoJsonContext.Default.GoogleUserInfoResponse, timeout.Token)
+                .DeserializeAsync(stream, responseType, timeout.Token)
                 .ConfigureAwait(false);
 
-            var email = document?.Email;
-            return string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+            return document is null ? null : emailSelector(document);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -64,7 +94,7 @@ public sealed class GoogleMailboxProfileService : IGoogleMailboxProfileService
         }
         catch (Exception ex)
         {
-            Logger.Information("The Google userinfo request did not complete ({ErrorType}).", ex.GetType().Name);
+            Logger.Information("The {Source} request did not complete ({ErrorType}).", source, ex.GetType().Name);
             return null;
         }
     }
@@ -76,5 +106,14 @@ internal sealed class GoogleUserInfoResponse
     public string? Email { get; set; }
 }
 
+internal sealed class GmailProfileResponse
+{
+    [JsonPropertyName("emailAddress")]
+    public string? EmailAddress { get; set; }
+}
+
 [JsonSerializable(typeof(GoogleUserInfoResponse))]
 internal partial class GoogleUserInfoJsonContext : JsonSerializerContext;
+
+[JsonSerializable(typeof(GmailProfileResponse))]
+internal partial class GmailProfileJsonContext : JsonSerializerContext;

@@ -47,10 +47,11 @@ internal sealed class MainTrayController
         _appModeReadinessService = services.GetRequiredService<IAppModeReadinessService>();
         _appModeReadinessService.ReadinessInvalidated += AppModeReadinessInvalidated;
         _ = RefreshCalendarModeVisibilityAsync();
+        var identity = Wino.NotificationHost.Contracts.ReleaseIdentity.Current;
         _icon = new NativeTrayIcon(
             dispatcher,
             Path.Combine(AppContext.BaseDirectory, "Assets", "Wino_Icon.ico"),
-            "Wino Mail",
+            identity.IsAgentMail ? identity.MailDisplayName : "Wino Mail",
             BuildMenu,
             ToggleFlyoutAsync,
             OpenMailAsync,
@@ -206,14 +207,16 @@ internal sealed class MainTrayController
     {
         _ = HideFlyoutAsync();
 
+        var identity = Wino.NotificationHost.Contracts.ReleaseIdentity.Current;
+        var isAgentMail = identity.IsAgentMail;
         var items = new List<NativeTrayIcon.NativeTrayMenuItem>
         {
-            new(Translator.SystemTrayMenu_ShowWino, OpenMailAsync, IsDefault: true)
+            new(isAgentMail ? $"打开 {identity.MailDisplayName}" : Translator.SystemTrayMenu_ShowWino, OpenMailAsync, IsDefault: true)
         };
 
         if (_isCalendarModeVisible)
         {
-            items.Add(new(Translator.SystemTrayMenu_ShowWinoCalendar, _openCalendar));
+            items.Add(new(isAgentMail ? $"打开 {identity.MailDisplayName} 日历" : Translator.SystemTrayMenu_ShowWinoCalendar, _openCalendar));
         }
 
         items.Add(NativeTrayIcon.NativeTrayMenuItem.Separator());

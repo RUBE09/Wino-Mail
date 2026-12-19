@@ -40,8 +40,8 @@ public class RemoteAccountAlias
 
     /// <summary>
     /// Optional sender name for the alias.
-    /// Falls back to account's sender name if not set when preparing messages.
-    /// Used for Gmail only.
+    /// When empty, the root alias falls back to the account's sender name and other aliases
+    /// use their own address so a selected alias never exposes the primary account name.
     /// </summary>
     public string AliasSenderName { get; set; }
 
@@ -88,6 +88,19 @@ public class MailAccountAlias : RemoteAccountAlias
 
     [Ignore]
     public bool IsCapabilityUnknown => SendCapability == AliasSendCapability.Unknown;
+
+    public string ResolveSenderName(string accountSenderName)
+    {
+        if (!string.IsNullOrWhiteSpace(AliasSenderName))
+            return AliasSenderName.Trim();
+
+        if (!IsRootAlias)
+            return AliasAddress?.Trim() ?? string.Empty;
+
+        return string.IsNullOrWhiteSpace(accountSenderName)
+            ? AliasAddress?.Trim() ?? string.Empty
+            : accountSenderName.Trim();
+    }
 
     [Ignore]
     public bool IsCapabilityDenied => SendCapability == AliasSendCapability.Denied;

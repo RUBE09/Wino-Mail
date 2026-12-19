@@ -41,6 +41,12 @@ public class Program
         var package = Windows.ApplicationModel.Package.Current;
         Wino.NotificationHost.Contracts.ReleaseIdentity.Initialize(
             package.InstalledLocation.Path, package.Id.Name, package.Id.Publisher, package.Id.FamilyName);
+        Wino.Authentication.SystemHttpProxy.UseForDefaultHttpClients();
+
+        // Fork-only: the AgentWork packages never send upstream Sentry telemetry.
+        if (string.Equals(package.Id.Name, "AgentWork.AgentMail.Debug", StringComparison.Ordinal) ||
+            string.Equals(package.Id.Name, "AgentWork.AgentMail", StringComparison.Ordinal))
+            AppContext.SetSwitch(Wino.Services.WinoLogger.SentryTelemetrySuppressedSwitchName, true);
 
         // The sign-in and policy dialogs are the only WebView2 users. Set before one of them creates an
         // environment, so an inherited override never moves their profile out of the package's cache folder.
